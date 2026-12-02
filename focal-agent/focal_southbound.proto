@@ -1,0 +1,41 @@
+syntax = "proto3";
+package focal.southbound.v1;
+
+service FocalSouthbound {
+  rpc PreparePolicy(PolicyState)          returns (PrepareResult);
+  rpc CommitPolicy(CommitPolicyRequest)   returns (AppliedState);
+  rpc RollbackPolicy(CommitPolicyRequest) returns (AppliedState);
+  rpc GetAppliedState(Empty)              returns (AppliedState);
+  rpc InstallGeneration(GenRef)           returns (OpResult);
+  rpc ActivateGeneration(ActivateRequest) returns (CommitResult);
+  rpc RollbackGeneration(ActivateRequest) returns (CommitResult);
+  rpc ListGenerations(SessionRef)         returns (GenList);
+  rpc RetireGeneration(GenRef)            returns (OpResult);
+  rpc GetSession(SessionRef)              returns (SessionStatus);
+  rpc GetVerificationStatus(Window)       returns (VerificationStatus);
+  rpc GetEvidence(EvidenceFilter)         returns (EvidenceBatch);
+  rpc StreamTelemetry(Empty)              returns (stream TelemetryPoint);
+}
+
+enum Mode { CLASSICAL = 0; HYBRID = 1; PQC = 2; }
+message FlowPolicy { string src = 1; Mode mode = 2; bool allow = 3; string egress_if = 4; uint32 requires_key_gen = 5; }
+message PolicyState  { repeated FlowPolicy flows = 1; }
+message PrepareResult { uint32 policy_version = 1; bool staged = 2; }
+message CommitPolicyRequest { uint32 policy_version = 1; uint32 expected_active_version = 2; string operation_id = 3; }
+message AppliedState { uint32 policy_version = 1; uint32 active_gen = 2; repeated FlowPolicy flows = 3; }
+message GenRef { string session_id = 1; uint32 gen = 2; }
+message ActivateRequest { string session_id = 1; uint32 target_gen = 2; uint32 expected_active_gen = 3; string operation_id = 4; }
+message CommitResult { bool committed = 1; uint32 applied_gen = 2; uint64 commit_ts = 3; uint64 first_effect_seq = 4; uint64 first_effect_ts = 5; bool first_effect_observed = 6; string error_code = 7; }
+message OpResult { bool ok = 1; string error_code = 2; }
+message SessionRef { string session_id = 1; }
+message GenList { repeated uint32 installed = 1; uint32 active = 2; }
+message SessionStatus { string session_id = 1; uint32 active_gen = 2; repeated uint32 installed_gens = 3; uint32 policy_version = 4; bool verification_ok = 5; uint64 classified = 6; uint64 encrypted = 7; uint64 receipts = 8; uint64 violations = 9; uint64 last_update_ts = 10; }
+message Window { uint64 from_seq = 1; uint64 to_seq = 2; }
+message EvidenceFilter { string session_id = 1; uint64 from_seq = 2; uint64 to_seq = 3; }
+message Violation { uint64 packet_id = 1; string check = 2; string detail = 3; }
+message VerificationStatus { bool ok = 1; repeated Violation violations = 2; }
+message EvidenceRecord { uint64 packet_id = 1; uint32 stage = 2; uint32 mode = 3; uint32 key_gen = 4; bool ok = 5; uint64 ts = 6; }
+message Transition { uint32 gen = 1; uint64 commit_ts = 2; uint64 first_effect_seq = 3; uint64 first_effect_ts = 4; }
+message EvidenceBatch { repeated EvidenceRecord records = 1; repeated Transition transitions = 2; }
+message TelemetryPoint { uint64 ts = 1; uint32 active_gen = 2; uint32 policy_version = 3; uint64 classified = 4; uint64 encrypted = 5; uint64 receipts = 6; uint64 violations = 7; uint64 events_lost = 8; }
+message Empty {}

@@ -1,0 +1,37 @@
+#define _GNU_SOURCE
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <endian.h>
+#include <arpa/inet.h>
+#include <sys/socket.h>
+#include <openssl/evp.h>
+#include <openssl/kdf.h>
+#include <openssl/core_names.h>
+#include <bpf/bpf.h>
+struct crec{ unsigned long long packet_id,ts_ns; unsigned mode_used,key_gen,ok,present; };
+static void hkdf(unsigned char*o,const unsigned char*ss,const char*info){EVP_KDF*k=EVP_KDF_fetch(NULL,"HKDF",NULL);EVP_KDF_CTX*c=EVP_KDF_CTX_new(k);OSSL_PARAM p[4];int i=0;p[i++]=OSSL_PARAM_construct_utf8_string(OSSL_KDF_PARAM_DIGEST,"SHA256",0);p[i++]=OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_KEY,(void*)ss,32);p[i++]=OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_INFO,(void*)info,strlen(info));p[i++]=OSSL_PARAM_construct_end();EVP_KDF_derive(c,o,32,p);EVP_KDF_CTX_free(c);EVP_KDF_free(k);}
+static int getmap(const char*n,const char*p){int fd=bpf_obj_get(p);if(fd>=0)return fd;fd=bpf_map_create(BPF_MAP_TYPE_ARRAY,n,4,sizeof(struct crec),1024,NULL);if(fd<0){perror("create");exit(1);}if(bpf_obj_pin(fd,p)){perror("pin");exit(1);}return fd;}
+int main(int argc,char**argv){
+  int lport=argc>1?atoi(argv[1]):7000; const char*dst=argc>2?argv[2]:"10.10.0.1"; int dport=argc>3?atoi(argv[3]):7001;
+  unsigned char ss[32],key[32]; FILE*f=fopen("/tmp/focal_sess.key","rb"); if(!f||fread(ss,1,32,f)!=32){fprintf(stderr,"no /tmp/focal_sess.key\n");return 1;} fclose(f); hkdf(key,ss,"FOCAL A2B");
+  int ce=getmap("crypto_events","/sys/fs/bpf/crypto_events");
+  int rs=socket(AF_INET,SOCK_DGRAM,0); struct sockaddr_in la={0}; la.sin_family=AF_INET; la.sin_addr.s_addr=INADDR_ANY; la.sin_port=htons(lport);
+  if(bind(rs,(struct sockaddr*)&la,sizeof la)){perror("bind");return 1;}
+  int ts=socket(AF_INET,SOCK_DGRAM,0); struct sockaddr_in da={0}; da.sin_family=AF_INET; da.sin_port=htons(dport); inet_pton(AF_INET,dst,&da.sin_addr);
+  EVP_CIPHER_CTX*c=EVP_CIPHER_CTX_new(); unsigned long long cseq=1; printf("gw_crypto: recv :%d -> %s:%d (nonce=crypto_seq)\n",lport,dst,dport);
+  for(;;){ unsigned char in[2048]; int n=recvfrom(rs,in,sizeof in,0,NULL,NULL); if(n<8) continue;
+    unsigned long long pidbe; memcpy(&pidbe,in,8); unsigned long long pid=be64toh(pidbe);
+    unsigned char*pl=in+8; int plen=n-8;
+    unsigned long long cseqbe=htobe64(cseq); cseq++;
+    unsigned char nonce[12]={0,0,0,2}; memcpy(nonce+4,&cseqbe,8);
+    unsigned char out[2048]; memcpy(out,in,8); memcpy(out+8,&cseqbe,8); unsigned char*tag=out+16,*ct=out+32; int l,fl;
+    EVP_EncryptInit_ex(c,EVP_aes_256_gcm(),NULL,key,nonce);
+    EVP_EncryptUpdate(c,NULL,&l,(unsigned char*)&pidbe,8);
+    EVP_EncryptUpdate(c,ct,&l,pl,plen); int clen=l; EVP_EncryptFinal_ex(c,ct+clen,&fl); clen+=fl;
+    EVP_CIPHER_CTX_ctrl(c,EVP_CTRL_GCM_GET_TAG,16,tag);
+    sendto(ts,out,32+clen,0,(struct sockaddr*)&da,sizeof da);
+    struct crec r={pid,0,2,1,1,1}; unsigned slot=pid%1024; bpf_map_update_elem(ce,&slot,&r,BPF_ANY);
+    printf("enc+fwd pid=%llu cseq=%llu\n",pid,cseq-1);
+  }
+}

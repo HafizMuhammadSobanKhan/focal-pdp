@@ -1,0 +1,2 @@
+filter protocol all pref 49152 bpf chain 0 
+filter protocol all pref 49152 bpf chain 0 handle 0x1 tc_custom_queueing.o:[classifier] direct-action not_in_hw id 696 name tc_custom_queue tag 24fc4fedf4865c01 jited 

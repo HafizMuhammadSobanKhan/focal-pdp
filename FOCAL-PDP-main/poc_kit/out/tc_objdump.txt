@@ -1,0 +1,32 @@
+
+/home/soban/focal-pdp-kit/FOCAL-PDP-main/poc_kit/ebpf/tc_custom_queueing.o:	file format elf64-bpf
+
+Sections:
+Idx Name                   Size     VMA              Type
+  0                        00000000 0000000000000000 
+  1 .strtab                0000012e 0000000000000000 
+  2 .text                  00000000 0000000000000000 TEXT
+  3 classifier             000000d8 0000000000000000 TEXT
+  4 .relclassifier         00000010 0000000000000000 
+  5 .maps                  00000020 0000000000000000 DATA
+  6 license                00000004 0000000000000000 DATA
+  7 .debug_loclists        00000040 0000000000000000 DEBUG
+  8 .debug_abbrev          000001d1 0000000000000000 DEBUG
+  9 .debug_info            0000059e 0000000000000000 DEBUG
+ 10 .rel.debug_info        00000050 0000000000000000 
+ 11 .debug_str_offsets     000001c4 0000000000000000 DEBUG
+ 12 .rel.debug_str_offsets 000006f0 0000000000000000 
+ 13 .debug_str             0000044e 0000000000000000 DEBUG
+ 14 .debug_addr            00000028 0000000000000000 DEBUG
+ 15 .rel.debug_addr        00000040 0000000000000000 
+ 16 .BTF                   000007a0 0000000000000000 
+ 17 .rel.BTF               00000020 0000000000000000 
+ 18 .BTF.ext               00000120 0000000000000000 
+ 19 .rel.BTF.ext           000000f0 0000000000000000 
+ 20 .debug_frame           00000028 0000000000000000 DEBUG
+ 21 .rel.debug_frame       00000020 0000000000000000 
+ 22 .debug_line            0000013d 0000000000000000 DEBUG
+ 23 .rel.debug_line        000000e0 0000000000000000 
+ 24 .debug_line_str        00000147 0000000000000000 DEBUG
+ 25 .llvm_addrsig          00000003 0000000000000000 
+ 26 .symtab                00000168 0000000000000000 

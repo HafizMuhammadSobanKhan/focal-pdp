@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+# Level-2 verifier: read the XDP evidence ring and check the sequence
+# numbers run with no holes. A missing seq = evidence was suppressed/tampered.
+import json, subprocess, sys, struct
+
+FMT = "<QQQIIII"   # flow_key, ts_ns, seq, src_ip, mode, verdict, prim_id
+SZ  = struct.calcsize(FMT)
+
+def parse_val(val):
+    if isinstance(val, dict):
+        return int(val.get("ts_ns", 0)), int(val.get("seq", 0))
+    b = bytes(int(x, 16) if isinstance(x, str) else int(x) for x in val)
+    b = b.ljust(SZ, b"\x00")[:SZ]
+    _, ts_ns, seq, _, _, _, _ = struct.unpack(FMT, b)
+    return ts_ns, seq
+
+def main():
+    raw = json.loads(subprocess.check_output(
+        ["bpftool", "map", "dump", "name", "evidence", "-j"]))
+    seqs = []
+    for e in raw:
+        val = e.get("value", e.get("formatted", {}).get("value"))
+        if val is None:
+            continue
+        ts, seq = parse_val(val)
+        if ts == 0:           # empty slot, never written
+            continue
+        seqs.append(seq)
+
+    if not seqs:
+        print("No evidence records yet - send some traffic first.")
+        return 0
+
+    seqs.sort()
+    lo, hi = seqs[0], seqs[-1]
+    present = set(seqs)
+    missing = [s for s in range(lo, hi + 1) if s not in present]
+
+    print(f"records present : {len(seqs)}")
+    print(f"seq range       : {lo} .. {hi}  (expected {hi - lo + 1})")
+    if missing:
+        print(f"RESULT          : TAMPER DETECTED - {len(missing)} missing seq(s): {missing[:20]}")
+        return 1
+    print("RESULT          : OK - sequence continuous, no evidence suppressed")
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

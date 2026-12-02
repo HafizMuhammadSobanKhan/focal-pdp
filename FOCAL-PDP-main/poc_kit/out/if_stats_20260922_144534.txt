@@ -1,0 +1,7 @@
+25: t24_vh@if24: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 xdpgeneric qdisc noqueue state UP mode DEFAULT group default qlen 1000
+    link/ether 32:10:41:b3:f0:83 brd ff:ff:ff:ff:ff:ff link-netns t24poc_ns_src
+    prog/xdp id 683 name xdp_pqc_tag tag 0375b2696652c6af jited 
+    RX:  bytes packets errors dropped  missed   mcast           
+            90       1      0       0       0       0 
+    TX:  bytes packets errors dropped carrier collsns           
+           513       4      0       1       0       0 

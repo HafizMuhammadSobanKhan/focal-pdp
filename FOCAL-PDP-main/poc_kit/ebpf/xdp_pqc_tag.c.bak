@@ -1,0 +1,137 @@
+// XDP primitive: allowlist + crypto-mode routing + flow timestamp
+//   + Level-1 verification evidence (execution record per flow)
+// SPDX-License-Identifier: GPL-2.0
+
+#include <linux/bpf.h>
+#include <linux/if_ether.h>
+#include <linux/ip.h>
+#include <linux/in.h>
+#include <bpf/bpf_helpers.h>
+
+// --- Verification evidence record (what the primitive did, per flow) ---
+struct evidence_rec {
+    __u64 flow_key;   // (src_ip << 32) | dst_ip
+    __u64 ts_ns;      // time the decision was made
+    __u64 seq;        // monotonic sequence number (enables gap/tamper detection)
+    __u32 src_ip;     // source IPv4 (network order)
+    __u32 mode;       // crypto mode decided: 0=classical 1=hybrid 2=pqc
+    __u32 verdict;    // 0=pass 1=drop 2=redirect
+    __u32 prim_id;    // primitive id (xdp_pqc_tag = 1)
+};
+
+struct {
+    __uint(type, BPF_MAP_TYPE_HASH);
+    __uint(max_entries, 1024);
+    __type(key, __u32);
+    __type(value, __u64);
+} allowlist SEC(".maps");
+
+struct {
+    __uint(type, BPF_MAP_TYPE_HASH);
+    __uint(max_entries, 1024);
+    __type(key, __u32);
+    __type(value, __u32);
+} mode_by_src SEC(".maps");
+
+struct {
+    __uint(type, BPF_MAP_TYPE_ARRAY);
+    __uint(max_entries, 3);
+    __type(key, __u32);
+    __type(value, __u32);
+} mode_to_ifindex SEC(".maps");
+
+struct {
+    __uint(type, BPF_MAP_TYPE_LRU_HASH);
+    __uint(max_entries, 4096);
+    __type(key, __u64);
+    __type(value, __u64);
+} flow_ts SEC(".maps");
+
+// Evidence map: latest execution record per flow
+struct {
+    __uint(type, BPF_MAP_TYPE_LRU_HASH);
+    __uint(max_entries, 4096);
+    __type(key, __u64);
+    __type(value, struct evidence_rec);
+} evidence SEC(".maps");
+
+// Global monotonic sequence counter (single entry)
+struct {
+    __uint(type, BPF_MAP_TYPE_ARRAY);
+    __uint(max_entries, 1);
+    __type(key, __u32);
+    __type(value, __u64);
+} evidence_seq SEC(".maps");
+
+static __always_inline int parse_ipv4(void *data, void *data_end, struct iphdr **iph)
+{
+    struct ethhdr *eth = data;
+    if ((void *)(eth + 1) > data_end)
+        return 0;
+    if (eth->h_proto != __constant_htons(ETH_P_IP))
+        return 0;
+    *iph = (void *)(eth + 1);
+    if ((void *)(*iph + 1) > data_end)
+        return 0;
+    return 1;
+}
+
+#define MODE_CLASSICAL 0
+#define MODE_HYBRID 1
+#define MODE_PQC 2
+
+SEC("xdp")
+int xdp_pqc_tag(struct xdp_md *ctx)
+{
+    void *data = (void *)(long)ctx->data;
+    void *data_end = (void *)(long)ctx->data_end;
+    struct iphdr *iph = 0;
+
+    if (!parse_ipv4(data, data_end, &iph))
+        return XDP_PASS;
+
+    // Allowlist by source IPv4
+    __u32 src = iph->saddr;
+    __u64 *ok = bpf_map_lookup_elem(&allowlist, &src);
+    if (!ok)
+        return XDP_PASS;
+
+    // Select crypto mode and optional redirect target
+    __u32 mode = MODE_CLASSICAL;
+    __u32 *mode_val = bpf_map_lookup_elem(&mode_by_src, &src);
+    if (mode_val)
+        mode = *mode_val;
+    if (mode > MODE_PQC)
+        mode = MODE_CLASSICAL;
+
+    __u32 *ifindex = bpf_map_lookup_elem(&mode_to_ifindex, &mode);
+    if (ifindex && *ifindex != 0)
+        return bpf_redirect(*ifindex, 0);
+
+    // Store first-seen timestamp per flow key (src|dst)
+    __u64 key = ((__u64)iph->saddr << 32) | iph->daddr;
+    __u64 now = bpf_ktime_get_ns();
+    bpf_map_update_elem(&flow_ts, &key, &now, BPF_ANY);
+
+    // --- Level-1 verification evidence: record this execution ---
+    __u32 zero = 0;
+    __u64 seq = 0;
+    __u64 *seqp = bpf_map_lookup_elem(&evidence_seq, &zero);
+    if (seqp)
+        seq = __sync_fetch_and_add(seqp, 1);
+
+    struct evidence_rec rec = {};
+    rec.flow_key = key;
+    rec.ts_ns    = now;
+    rec.seq      = seq;
+    rec.src_ip   = iph->saddr;
+    rec.mode     = mode;
+    rec.verdict  = 0;   // XDP_PASS
+    rec.prim_id  = 1;   // xdp_pqc_tag
+    bpf_map_update_elem(&evidence, &key, &rec, BPF_ANY);
+    // --- end evidence ---
+
+    return XDP_PASS;
+}
+
+char LICENSE[] SEC("license") = "GPL";

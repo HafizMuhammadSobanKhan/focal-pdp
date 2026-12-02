@@ -1,0 +1,32 @@
+
+/home/soban/focal-pdp-kit/FOCAL-PDP-main/poc_kit/ebpf/xdp_pqc_tag.o:	file format elf64-bpf
+
+Sections:
+Idx Name                   Size     VMA              Type
+  0                        00000000 0000000000000000 
+  1 .strtab                000001b5 0000000000000000 
+  2 .text                  00000000 0000000000000000 TEXT
+  3 xdp                    000005a8 0000000000000000 TEXT
+  4 .relxdp                00000090 0000000000000000 
+  5 .maps                  00000120 0000000000000000 DATA
+  6 license                00000004 0000000000000000 DATA
+  7 .debug_loclists        0000028f 0000000000000000 DEBUG
+  8 .debug_abbrev          000001ec 0000000000000000 DEBUG
+  9 .debug_info            000007bc 0000000000000000 DEBUG
+ 10 .rel.debug_info        00000050 0000000000000000 
+ 11 .debug_str_offsets     00000258 0000000000000000 DEBUG
+ 12 .rel.debug_str_offsets 00000940 0000000000000000 
+ 13 .debug_str             000005be 0000000000000000 DEBUG
+ 14 .debug_addr            00000080 0000000000000000 DEBUG
+ 15 .rel.debug_addr        000000f0 0000000000000000 
+ 16 .BTF                   000011a2 0000000000000000 
+ 17 .rel.BTF               000000a0 0000000000000000 
+ 18 .BTF.ext               000006f0 0000000000000000 
+ 19 .rel.BTF.ext           000006c0 0000000000000000 
+ 20 .debug_frame           00000028 0000000000000000 DEBUG
+ 21 .rel.debug_frame       00000020 0000000000000000 
+ 22 .debug_line            0000031c 0000000000000000 DEBUG
+ 23 .rel.debug_line        00000100 0000000000000000 
+ 24 .debug_line_str        00000144 0000000000000000 DEBUG
+ 25 .llvm_addrsig          0000000b 0000000000000000 
+ 26 .symtab                00000318 0000000000000000 

@@ -1,0 +1,36 @@
+1: hash  name s_snapd_desktop  flags 0x0
+	key 9B  value 1B  max_entries 1000  memlock 90240B
+2: hash  name s_firefox_firef  flags 0x0
+	key 9B  value 1B  max_entries 1000  memlock 90240B
+3: hash  name s_firmware_upda  flags 0x0
+	key 9B  value 1B  max_entries 1000  memlock 90240B
+31: array  name active_pol  flags 0x0
+	key 4B  value 4B  max_entries 1  memlock 320B
+	btf_id 234
+32: hash  name pol  flags 0x0
+	key 8B  value 12B  max_entries 4096  memlock 362304B
+	btf_id 234
+33: hash  name allowlist  flags 0x0
+	key 4B  value 8B  max_entries 1024  memlock 83680B
+	btf_id 234
+34: hash  name mode_by_src  flags 0x0
+	key 4B  value 4B  max_entries 1024  memlock 83680B
+	btf_id 234
+35: array  name mode_to_ifindex  flags 0x0
+	key 4B  value 4B  max_entries 3  memlock 336B
+	btf_id 234
+36: lru_hash  name flow_ts  flags 0x0
+	key 8B  value 8B  max_entries 4096  memlock 328576B
+	btf_id 234
+37: array  name class_events  flags 0x0
+	key 4B  value 40B  max_entries 1024  memlock 41272B
+	btf_id 234
+38: array  name evidence_seq  flags 0x0
+	key 4B  value 8B  max_entries 1  memlock 320B
+	btf_id 234
+39: array  name evidence  flags 0x0
+	key 4B  value 48B  max_entries 1024  memlock 49464B
+	btf_id 234
+40: array  name dscp_to_queue  flags 0x0
+	key 4B  value 4B  max_entries 64  memlock 824B
+	btf_id 243

@@ -1,0 +1,4 @@
+21: t24_vh@if20: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 xdpgeneric qdisc noqueue state UP mode DEFAULT group default qlen 1000
+    link/ether 32:10:41:b3:f0:83 brd ff:ff:ff:ff:ff:ff link-netns t24poc_ns_src promiscuity 0  allmulti 0 minmtu 68 maxmtu 65535 
+    veth addrgenmode eui64 numtxqueues 12 numrxqueues 12 gso_max_size 65536 gso_max_segs 65535 tso_max_size 524280 tso_max_segs 65535 gro_max_size 65536 
+    prog/xdp id 674 name xdp_pqc_tag tag 0375b2696652c6af jited load_time 957334977362703 created_by_uid 0 btf_id 200 

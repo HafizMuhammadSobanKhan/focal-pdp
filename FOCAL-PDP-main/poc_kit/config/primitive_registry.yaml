@@ -1,0 +1,78 @@
+version: 1.0
+primitives:
+  - id: PRIM-XDP-PQC-TAG
+    source: ../ebpf/xdp_pqc_tag.c
+    section: xdp
+    hook: xdp
+    maps:
+      - name: allowlist
+        type: hash
+        key: __u32 ipv4_src_be
+        value: __u64 allow_flag
+        max_entries: 1024
+      - name: mode_by_src
+        type: hash
+        key: __u32 ipv4_src_be
+        value: __u32 mode
+        max_entries: 1024
+      - name: mode_to_ifindex
+        type: array
+        key: __u32 mode
+        value: __u32 ifindex
+        max_entries: 3
+      - name: flow_ts
+        type: lru_hash
+        key: __u64 src_dst_tuple
+        value: __u64 first_seen_ns
+        max_entries: 4096
+    constraints:
+      kernel_min: 5.8
+      verifier_notes:
+        - bounded parsing only
+        - no unbounded loops
+        - map lookups must be null-checked
+
+  - id: PRIM-TC-CUSTOM-QUEUEING
+    source: ../ebpf/tc_custom_queueing.c
+    section: classifier
+    hook: tc_ingress
+    maps:
+      - name: dscp_to_queue
+        type: array
+        key: __u32 dscp_0_63
+        value: __u32 skb_priority
+        max_entries: 64
+    constraints:
+      kernel_min: 5.8
+      verifier_notes:
+        - parse headers with bounds checks
+        - set skb priority only on map hit
+
+capability_model:
+  required:
+    - kernel_release
+    - xdp_support
+    - tc_support
+    - btf_available
+    - interfaces
+  optional:
+    - queue_count
+    - offload_support
+
+deployment_plan_schema:
+  fields:
+    - requestId
+    - deviceId
+    - chainId
+    - programs
+    - attachments
+    - mapUpdates
+    - rollbackTo
+    - dryRun
+  transaction_stages:
+    - stage
+    - verify
+    - attach
+    - map_update
+    - activate
+  rollback_policy: automatic_on_any_failure

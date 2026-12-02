@@ -1,0 +1,3 @@
+timestamp=20260922_144400
+interface=t24_vh
+notes=Use bpftool/tc stats plus pcap logs to compute packet pass-drop and redirect behavior.

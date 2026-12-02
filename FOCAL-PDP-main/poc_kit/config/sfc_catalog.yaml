@@ -1,0 +1,132 @@
+version: 1.0
+owner: UCY-T2.4
+profiles:
+  crypto_modes:
+    0: classical
+    1: hybrid
+    2: pqc
+
+sfc_catalog:
+  - id: SFC-A-ONBOARDING
+    objective: Device onboarding and hard allowlist control
+    slo:
+      max_added_latency_us: 50
+      drop_on_policy_miss: true
+    chain:
+      - nf_id: NF1_PARSE_IPV4
+        primitive: xdp_pqc_tag
+        hook: xdp
+        action: Parse L2/L3 and identify IPv4 packets
+      - nf_id: NF2_ALLOWLIST_ENFORCE
+        primitive: xdp_pqc_tag
+        hook: xdp
+        action: Drop packets from non-allowlisted source IPs
+      - nf_id: NF3_TIMESTAMP_FIRST_SEEN
+        primitive: xdp_pqc_tag
+        hook: xdp
+        action: Store first-seen flow timestamp in flow_ts map
+      - nf_id: NF4_PASS_DEFAULT
+        primitive: xdp_pqc_tag
+        hook: xdp
+        action: Pass packet when policy matches and no redirect applies
+
+  - id: SFC-B-HANDSHAKE-LOWLAT
+    objective: Prioritize handshake traffic under low latency budget
+    slo:
+      max_added_latency_us: 80
+      p99_target_us: 500
+    chain:
+      - nf_id: NF1_PARSE_IPV4
+        primitive: xdp_pqc_tag
+        hook: xdp
+        action: Parse packet headers
+      - nf_id: NF2_MODE_CLASSIFY
+        primitive: xdp_pqc_tag
+        hook: xdp
+        action: Resolve crypto mode using mode_by_src map
+      - nf_id: NF3_MODE_REDIRECT
+        primitive: xdp_pqc_tag
+        hook: xdp
+        action: Redirect packet to mode-specific egress if configured
+      - nf_id: NF4_QOS_QUEUE_SELECT
+        primitive: tc_custom_queueing
+        hook: tc_ingress
+        action: Set skb priority based on DSCP to prioritize handshake class
+
+  - id: SFC-C-PQC-DATA-BULK
+    objective: Route PQC data flows and apply queue policy
+    slo:
+      throughput_target_mbps: 500
+    chain:
+      - nf_id: NF1_ALLOWLIST_ENFORCE
+        primitive: xdp_pqc_tag
+        hook: xdp
+        action: Enforce source allowlist
+      - nf_id: NF2_MODE_CLASSIFY
+        primitive: xdp_pqc_tag
+        hook: xdp
+        action: Classify to classical, hybrid, or pqc mode
+      - nf_id: NF3_MODE_REDIRECT
+        primitive: xdp_pqc_tag
+        hook: xdp
+        action: Redirect for mode-specific path steering
+      - nf_id: NF4_DSCP_QUEUE_MAP
+        primitive: tc_custom_queueing
+        hook: tc_ingress
+        action: Map DSCP to queue priority for bulk class
+
+  - id: SFC-D-TELEMETRY-LOWPRIORITY
+    objective: Keep telemetry traffic low priority and observable
+    slo:
+      jitter_tolerance_us: 5000
+    chain:
+      - nf_id: NF1_PARSE_IPV4
+        primitive: xdp_pqc_tag
+        hook: xdp
+        action: Parse headers and track first-seen flows
+      - nf_id: NF2_LOW_PRIORITY_MARK
+        primitive: tc_custom_queueing
+        hook: tc_ingress
+        action: Set low skb priority for telemetry DSCP classes
+
+  - id: SFC-E-FAIL-CLOSED-ASSURANCE
+    objective: Strict fail-closed behavior for high assurance services (security-sensitive)
+    slo:
+      unauthorized_flow_tolerance: 0
+    chain:
+      - nf_id: NF1_ALLOWLIST_ENFORCE
+        primitive: xdp_pqc_tag
+        hook: xdp
+        action: Immediate drop on unknown source
+      - nf_id: NF2_MODE_SANITY
+        primitive: xdp_pqc_tag
+        hook: xdp
+        action: Invalid mode values default to classical
+      - nf_id: NF3_REDIRECT_GUARD
+        primitive: xdp_pqc_tag
+        hook: xdp
+        action: Redirect only if valid ifindex exists
+
+  - id: SFC-F-CRYPTO-MODE-ROUTER
+    objective: Dynamic crypto mode routing at data plane
+    slo:
+      reroute_apply_time_s: 1
+    chain:
+      - nf_id: NF1_MODE_CLASSIFY
+        primitive: xdp_pqc_tag
+        hook: xdp
+        action: Lookup mode per source
+      - nf_id: NF2_MODE_REDIRECT
+        primitive: xdp_pqc_tag
+        hook: xdp
+        action: Route to mode interface (classical, hybrid, pqc)
+
+validation_rules:
+  max_chain_length: 8
+  required_hooks:
+    - xdp
+  allowed_hooks:
+    - xdp
+    - tc_ingress
+  fail_closed_services:
+    - SFC-E-FAIL-CLOSED-ASSURANCE

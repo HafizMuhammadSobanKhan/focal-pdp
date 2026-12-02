@@ -1,0 +1,83 @@
+78: cgroup_device  name sd_devices  tag 9f0126175d483e7a  gpl
+	loaded_at 2026-11-30T10:12:10+0200  uid 0
+	xlated 504B  jited 314B  memlock 4096B
+79: cgroup_skb  name sd_fw_egress  tag 772db7720b2728e9  gpl
+	loaded_at 2026-11-30T10:12:10+0200  uid 0
+	xlated 64B  jited 59B  memlock 4096B
+80: cgroup_skb  name sd_fw_ingress  tag 772db7720b2728e9  gpl
+	loaded_at 2026-11-30T10:12:10+0200  uid 0
+	xlated 64B  jited 59B  memlock 4096B
+84: cgroup_device  name sd_devices  tag 99aee04c1c96cc7e  gpl
+	loaded_at 2026-11-30T10:12:10+0200  uid 0
+	xlated 464B  jited 293B  memlock 4096B
+85: cgroup_device  name sd_devices  tag 99aee04c1c96cc7e  gpl
+	loaded_at 2026-11-30T10:12:10+0200  uid 0
+	xlated 464B  jited 293B  memlock 4096B
+86: cgroup_skb  name sd_fw_egress  tag 772db7720b2728e9  gpl
+	loaded_at 2026-11-30T10:12:10+0200  uid 0
+	xlated 64B  jited 59B  memlock 4096B
+87: cgroup_skb  name sd_fw_ingress  tag 772db7720b2728e9  gpl
+	loaded_at 2026-11-30T10:12:10+0200  uid 0
+	xlated 64B  jited 59B  memlock 4096B
+94: cgroup_device  name sd_devices  tag b04cb30861e0d078  gpl
+	loaded_at 2026-11-30T10:12:10+0200  uid 0
+	xlated 744B  jited 452B  memlock 4096B
+95: cgroup_skb  name sd_fw_egress  tag 772db7720b2728e9  gpl
+	loaded_at 2026-11-30T10:12:10+0200  uid 0
+	xlated 64B  jited 59B  memlock 4096B
+96: cgroup_skb  name sd_fw_ingress  tag 772db7720b2728e9  gpl
+	loaded_at 2026-11-30T10:12:10+0200  uid 0
+	xlated 64B  jited 59B  memlock 4096B
+97: cgroup_device  name sd_devices  tag 925aa739a35aee81  gpl
+	loaded_at 2026-11-30T10:12:10+0200  uid 0
+	xlated 560B  jited 356B  memlock 4096B
+98: cgroup_device  name sd_devices  tag 470479e7b2a42bb5  gpl
+	loaded_at 2026-11-30T10:12:10+0200  uid 0
+	xlated 184B  jited 106B  memlock 4096B
+100: cgroup_device  name sd_devices  tag a97c143260cd9940  gpl
+	loaded_at 2026-11-30T10:12:10+0200  uid 0
+	xlated 416B  jited 263B  memlock 4096B
+101: cgroup_skb  name sd_fw_egress  tag 772db7720b2728e9  gpl
+	loaded_at 2026-11-30T10:12:10+0200  uid 0
+	xlated 64B  jited 59B  memlock 4096B
+102: cgroup_skb  name sd_fw_ingress  tag 772db7720b2728e9  gpl
+	loaded_at 2026-11-30T10:12:10+0200  uid 0
+	xlated 64B  jited 59B  memlock 4096B
+103: cgroup_skb  name sd_fw_egress  tag 772db7720b2728e9  gpl
+	loaded_at 2026-11-30T10:12:10+0200  uid 0
+	xlated 64B  jited 59B  memlock 4096B
+104: cgroup_skb  name sd_fw_ingress  tag 772db7720b2728e9  gpl
+	loaded_at 2026-11-30T10:12:10+0200  uid 0
+	xlated 64B  jited 59B  memlock 4096B
+105: cgroup_device  name sd_devices  tag 99aee04c1c96cc7e  gpl
+	loaded_at 2026-11-30T10:12:10+0200  uid 0
+	xlated 464B  jited 293B  memlock 4096B
+106: cgroup_device  name s_snapd_desktop  tag 5592a8780089fcce  gpl
+	loaded_at 2026-11-30T10:12:41+0200  uid 1000
+	xlated 296B  jited 167B  memlock 4096B  map_ids 1
+122: cgroup_device  name s_firefox_firef  tag 5592a8780089fcce  gpl
+	loaded_at 2026-11-30T10:38:55+0200  uid 1000
+	xlated 296B  jited 167B  memlock 4096B  map_ids 2
+126: cgroup_device  name sd_devices  tag 9bd2cba16ad4fe48  gpl
+	loaded_at 2026-11-30T10:57:00+0200  uid 0
+	xlated 1856B  jited 1136B  memlock 4096B
+128: cgroup_device  name s_firmware_upda  tag 5592a8780089fcce  gpl
+	loaded_at 2026-11-30T12:00:45+0200  uid 1000
+	xlated 296B  jited 167B  memlock 4096B  map_ids 3
+143: cgroup_device  name s_snapd_desktop  tag 5592a8780089fcce  gpl
+	loaded_at 2026-11-30T17:09:25+0200  uid 1001
+	xlated 296B  jited 167B  memlock 4096B  map_ids 1
+144: cgroup_device  name s_firefox_firef  tag 5592a8780089fcce  gpl
+	loaded_at 2026-11-30T17:09:28+0200  uid 1001
+	xlated 296B  jited 167B  memlock 4096B  map_ids 2
+168: cgroup_device  name s_firmware_upda  tag 5592a8780089fcce  gpl
+	loaded_at 2026-11-30T18:00:45+0200  uid 1001
+	xlated 296B  jited 167B  memlock 4096B  map_ids 3
+182: xdp  name xdp_pqc_tag  tag f3006fb92f82dc9a  gpl
+	loaded_at 2026-11-30T18:25:48+0200  uid 0
+	xlated 1640B  jited 892B  memlock 4096B  map_ids 31,32,33,34,35,36,37,38,39
+	btf_id 234
+186: sched_cls  name tc_custom_queueing  tag 24fc4fedf4865c01  gpl
+	loaded_at 2026-11-30T18:25:48+0200  uid 0
+	xlated 264B  jited 160B  memlock 4096B  map_ids 40
+	btf_id 243

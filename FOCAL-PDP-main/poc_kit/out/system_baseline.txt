@@ -1,0 +1,16 @@
+=== System Baseline ===
+2026-09-22T14:35:02+03:00
+Linux kiosubu-6lq0wb3 7.0.0-31-generic #31~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Mon Aug 10 09:38:02 UTC 2 x86_64 x86_64 x86_64 GNU/Linux
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+eno1             UP             172.19.251.17/24 fe80::ed0a:ac5e:55f:666d/64 
+enp2s0f0np0      DOWN           
+tailscale0       UNKNOWN        100.66.228.38/32 fd7a:115c:a1e0::e601:e4e4/128 fe80::41f1:e2fa:308c:6242/64 
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+eno1             UP             a4:bb:6d:dd:0d:e9 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+enp2s0f0np0      DOWN           50:7c:6f:82:d4:5e <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+tailscale0       UNKNOWN        <POINTOPOINT,MULTICAST,NOARP,UP,LOWER_UP> 
+Ubuntu clang version 18.1.3 (1ubuntu1)
+bpftool v7.7.0
+using libbpf v1.7
+features:
+ip utility, iproute2-6.1.0, libbpf 1.3.0

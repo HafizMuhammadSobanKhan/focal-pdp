@@ -1,0 +1,50 @@
+Manual DPDK NIC setup / teardown.
+
+The benchmark orchestrators (run_handshake_bench.sh, run_message_timing_bench.sh)
+do all of this automatically and revert it on exit. These commands are for
+running a server or client binary directly.
+
+All values come from testbed.env at the repository root. Load it first:
+
+    cd <repo root>
+    set -a; . ./testbed.env; set +a
+
+Discover your own values with:
+
+    dpdk-devbind.py -s        # PCI address, interface name, current driver
+
+────────────────────────────────────────────────────────────────────────────
+Bind the NIC to DPDK (run after every reboot)
+────────────────────────────────────────────────────────────────────────────
+echo "$HUGEPAGE_COUNT" | sudo tee /sys/kernel/mm/hugepages/hugepages-2048kB/nr_hugepages
+sudo modprobe vfio-pci
+
+# Only needed on hosts without a working IOMMU. If you have an IOMMU enabled
+# in BIOS and on the kernel command line (intel_iommu=on / amd_iommu=on),
+# skip this line — it is strictly less safe.
+echo 1 | sudo tee /sys/module/vfio/parameters/enable_unsafe_noiommu_mode
+
+sudo ip link set "$DATA_IFACE" down
+sudo dpdk-devbind.py -b vfio-pci "$DPDK_PORT"
+
+# Intel E810/X710 dual-port cards refuse to release a port while its sibling
+# is held by the kernel driver. Unbind the sibling too. Skip on single-port NICs.
+sudo dpdk-devbind.py -u "$SIBLING_PORT"
+
+────────────────────────────────────────────────────────────────────────────
+Return the NIC to the kernel
+────────────────────────────────────────────────────────────────────────────
+sudo dpdk-devbind.py -b "$KERNEL_DRV" "$DPDK_PORT"
+sudo ip link set "$DATA_IFACE" up
+sudo ip addr add "$SERVER_IP"/24 dev "$DATA_IFACE"     # CLIENT_IP on the client
+echo 0 | sudo tee /sys/kernel/mm/hugepages/hugepages-2048kB/nr_hugepages
+
+────────────────────────────────────────────────────────────────────────────
+If the NIC will not rebind
+────────────────────────────────────────────────────────────────────────────
+Reload the kernel driver, then retry:
+
+sudo modprobe -r vfio-pci "$KERNEL_DRV"
+sudo modprobe "$KERNEL_DRV"
+sleep 2
+sudo dpdk-devbind.py -b "$KERNEL_DRV" "$DPDK_PORT"

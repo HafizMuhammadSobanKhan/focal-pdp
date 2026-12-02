@@ -1,0 +1,14 @@
+# Gazelle runtime bundle.
+#
+# liblstack.so in a Gazelle build tree is a symlink, and it additionally needs
+# libboundscheck.so and libconfig.so, neither of which is installed
+# system-wide. bundle_gazelle_runtime.sh collects real copies into libs/ so the
+# stack can run on a machine without a Gazelle build tree.
+#
+# These are third-party build products, not source, so they are NOT committed.
+# Regenerate on the machine where Gazelle was built:
+#
+#     ./bundle_gazelle_runtime.sh
+#
+# then copy experiments/gazelle/libs/ to the other machine.
+libs/

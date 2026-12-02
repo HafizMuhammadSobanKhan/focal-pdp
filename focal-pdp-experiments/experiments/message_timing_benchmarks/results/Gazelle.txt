@@ -1,0 +1,11 @@
+======================================================================
+  Message Timing Benchmark - Gazelle (lwIP + DPDK)
+======================================================================
+Measured iterations: 1000
+Failures:            0
+
+Encrypt  mean=    2557.3 ns  p50=    2535.0 ns  p95=    2798.0 ns
+Send     mean=     585.0 ns  p50=     564.0 ns  p95=     703.0 ns
+Receive  mean=     371.2 ns  p50=     354.0 ns  p95=     441.0 ns
+Decrypt  mean=    3030.8 ns  p50=    2710.0 ns  p95=    3083.0 ns
+RTT      mean=   65873.1 ns  p50=   62252.0 ns  p95=   79459.0 ns  p99=  116808.0 ns

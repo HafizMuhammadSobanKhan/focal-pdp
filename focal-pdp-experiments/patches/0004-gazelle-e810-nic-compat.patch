@@ -1,0 +1,124 @@
+Gazelle: Intel E810 (ice) NIC compatibility
+
+Base commit: 1a2a25593a6fc131bf100dbd5abd2e7db9e2a0a2 (origin/master, 2025-12-25)
+Upstream:    https://gitee.com/openeuler/gazelle.git
+
+Three independent fixes for the E810-XXV / X710 data path.
+
+1. RSS hash key length (src/lstack/core/lstack_dpdk.c)
+   The ice PMD rejects a 40-byte RSS key; E810 requires 52. Extend
+   RSS_HASH_KEY_LEN to 52 and append 12 bytes to the default key.
+
+2. Software GRO disabled (src/lstack/netif/lstack_vdev.c)
+   rte_gro_reassemble_burst() mis-merges large multi-segment TCP on this NIC.
+   The reassembled frame still parses, but the payload bytes are wrong, so PQC
+   ClientHello signature verification fails. Hand raw RX segments to lwIP and
+   let lwIP's TCP do the reassembly instead.
+
+3. GAZELLE_SW_CSUM escape hatch (src/common/dpdk_common.c)
+   On the X710/i40e, HW checksum/TSO offload drops or corrupts the 13 KB PQC
+   ServerHello and the connection resets mid-transfer. Setting GAZELLE_SW_CSUM=1
+   zeroes the port offloads; because the netif checksum flags derive from these
+   offloads and lwIP is built with CHECKSUM_GEN/CHECK_* +
+   LWIP_CHECKSUM_CTRL_PER_NETIF, lwIP then does all checksums in software.
+   Opt-in only -- default behaviour is unchanged, so the E810/ice path keeps
+   hardware offload.
+---
+diff --git a/src/common/dpdk_common.c b/src/common/dpdk_common.c
+index fafd266..86306dc 100644
+--- a/src/common/dpdk_common.c
++++ b/src/common/dpdk_common.c
+@@ -10,6 +10,7 @@
+ * See the Mulan PSL v2 for more details.
+ */
+ 
++#include <stdlib.h>
+ #include <securec.h>
+ #include <rte_bus_pci.h>
+ #include <rte_ethdev.h>
+@@ -269,6 +270,23 @@ void eth_params_checksum(struct rte_eth_conf *conf, struct rte_eth_dev_info *dev
+         tx_ol = 0;
+     }
+ 
++    /* Escape hatch for NICs whose HW checksum/TSO offload corrupts or drops
++     * large multi-segment TCP (seen on the Intel X710/i40e receiving the
++     * 13KB PQC ServerHello: the connection resets mid-transfer). Setting
++     * GAZELLE_SW_CSUM=1 zeroes the port offloads; because the netif checksum
++     * flags are derived from these offloads and lwIP is built with
++     * CHECKSUM_GEN/CHECK_* + LWIP_CHECKSUM_CTRL_PER_NETIF, lwIP then computes
++     * and verifies all checksums in software (correct, just not offloaded).
++     * Default behaviour is unchanged, so the E810/ice side keeps HW offload. */
++    {
++        const char *sw_csum = getenv("GAZELLE_SW_CSUM");
++        if (sw_csum != NULL && sw_csum[0] == '1' && (rx_ol != 0 || tx_ol != 0)) {
++            rx_ol = 0;
++            tx_ol = 0;
++            COMMON_INFO("GAZELLE_SW_CSUM=1: HW checksum/TSO offload disabled (software checksums)\n");
++        }
++    }
++
+     conf->rxmode.offloads = rx_ol;
+     conf->txmode.offloads = tx_ol;
+ 
+diff --git a/src/lstack/core/lstack_dpdk.c b/src/lstack/core/lstack_dpdk.c
+index 3d73562..acee050 100644
+--- a/src/lstack/core/lstack_dpdk.c
++++ b/src/lstack/core/lstack_dpdk.c
+@@ -68,13 +68,16 @@ struct rte_kni;
+ static struct rte_bus *g_pci_bus = NULL;
+ #endif
+ 
+-#define RSS_HASH_KEY_LEN    40
++#define RSS_HASH_KEY_LEN    52
+ static uint8_t g_default_rss_key[] = {
+     0x6d, 0x5a, 0x56, 0xda, 0x25, 0x5b, 0x0e, 0xc2,
+     0x41, 0x67, 0x25, 0x3d, 0x43, 0xa3, 0x8f, 0xb0,
+     0xd0, 0xca, 0x2b, 0xcb, 0xae, 0x7b, 0x30, 0xb4,
+     0x77, 0xcb, 0x2d, 0xa3, 0x80, 0x30, 0xf2, 0x0c,
+     0x6a, 0x42, 0xb7, 0x3b, 0xbe, 0xac, 0x01, 0xfa,
++    /* 12 extra bytes required by Intel E810 (ice) driver */
++    0x6d, 0x5a, 0x56, 0xda, 0x25, 0x5b, 0x0e, 0xc2,
++    0x41, 0x67, 0x25, 0x3d,
+ };
+ 
+ int32_t thread_affinity_default(void)
+diff --git a/src/lstack/netif/lstack_vdev.c b/src/lstack/netif/lstack_vdev.c
+index 425f8dd..48a31c0 100644
+--- a/src/lstack/netif/lstack_vdev.c
++++ b/src/lstack/netif/lstack_vdev.c
+@@ -132,28 +132,16 @@ static inline void vdev_pkts_parse(struct rte_mbuf **pkts, int pkt_num)
+ 
+ static uint32_t vdev_rx_poll(struct protocol_stack *stack, struct rte_mbuf **pkts, uint32_t max_mbuf)
+ {
+-    struct rte_gro_param gro_param = {
+-        .gro_types = RTE_GRO_TCP_IPV4,
+-        /* 8*16=128(max) */
+-        .max_flow_num = 8,
+-        .max_item_per_flow = 16,
+-    };
+-
+     uint32_t pkt_num = rte_eth_rx_burst(stack->port_id, stack->queue_id, pkts, max_mbuf);
+     vdev_pkts_parse(pkts, pkt_num);
+-    if (pkt_num <= 1) {
+-        return pkt_num;
+-    }
+-
+-    if (get_protocol_stack_group()->rx_offload == 0 || /* skip gro when tcp/ip cksum offloads disable */
+-        xdp_eth_enabled() || /* kernel has done GRO */
+-        (get_global_cfg_params()->vlan_mode >= 0
+-            && !(get_protocol_stack_group()->rx_offload & RTE_ETH_RX_OFFLOAD_VLAN_STRIP))) {
+-        return pkt_num;
+-    }
+-
+-    pkt_num =  rte_gro_reassemble_burst(pkts, pkt_num, &gro_param);
+ 
++    /*
++     * PQC-EXPERIMENT FIX (Intel E810 / ice): software GRO disabled.
++     * rte_gro_reassemble_burst() mis-merges large multi-segment TCP messages
++     * on this NIC and corrupts the reassembled payload (the frame still
++     * parses, but bytes are wrong -> PQC ClientHello signature verify fails).
++     * Hand raw RX segments to lwIP and let lwIP's TCP do the reassembly.
++     */
+     return pkt_num;
+ }
+ 

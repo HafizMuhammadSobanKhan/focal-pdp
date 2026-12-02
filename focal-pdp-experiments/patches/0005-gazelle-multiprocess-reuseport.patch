@@ -1,0 +1,189 @@
+Gazelle: fix multi-process / SO_REUSEPORT operation
+
+Base commit: 1a2a25593a6fc131bf100dbd5abd2e7db9e2a0a2 (origin/master, 2025-12-25)
+Upstream:    https://gitee.com/openeuler/gazelle.git
+
+Upstream gazelle multi-process mode does not work on this path. Three bugs:
+
+1. Secondary-process mempool attach
+   (core/lstack_mempool.c, include/lstack_mempool.h, core/lstack_protocol_stack.c)
+   Only the primary creates the per-queue mempools (stack_group_init_mempool is
+   guarded by is_primary). A secondary is therefore left with a NULL
+   g_mem_stack_group[].mbuf_pool and dies in mem_stack_mpcache_init with
+   "mem_stack_get stack_id N failed". Upstream never looks the pools up in the
+   secondary. New mem_stack_pool_attach() does: the primary names pools by the
+   GLOBAL queue_id ("mbuf_pool_<queue_id>") while the secondary's stack thread
+   indexes mem ops by its LOCAL stack_idx, so look up by queue_id, store at
+   stack_idx, and re-run rte_mempool_obj_iter with stack_idx so freed mbufs
+   route back through mbuf_obj_get_pool(). Each per-queue pool is used by
+   exactly one process, so re-initialising its objects is safe.
+
+2. flow_init() gated on the wrong index (netif/lstack_ethdev.c)
+   flow_init() binds this process's inter-process control socket
+   (/var/run/gazelle/server.socket<process_idx>) so the primary can forward ARP
+   and new connections to it. Upstream gated on the GLOBAL queue_id == 0, which
+   is only ever true for the primary -- so secondaries never bound their socket
+   and received no traffic ("transfer_arp_to_other_process: connect process N
+   failed"). Gate on stack_idx == 0, the first stack thread of EACH process.
+
+3. SO_REUSEPORT connections not load-balanced (netif/lstack_flow.c)
+   distribute_pakages() forwarded EVERY new connection for a port to the single
+   process recorded in g_listen_ports[port], so when all workers SO_REUSEPORT
+   the same listen port one worker received everything. For a listen port,
+   spread new connections across ALL processes' queues by the 5-tuple hash
+   (mbuf_to_idx has already hashed src ip/port + dst port for the SYN). This
+   assumes every worker listens on the port, which is exactly the SO_REUSEPORT
+   case. The client-side g_user_ports path keeps the original single-process
+   behaviour.
+---
+diff --git a/src/lstack/core/lstack_mempool.c b/src/lstack/core/lstack_mempool.c
+index cbf5d57..84e5cbd 100644
+--- a/src/lstack/core/lstack_mempool.c
++++ b/src/lstack/core/lstack_mempool.c
+@@ -570,6 +570,50 @@ int mem_stack_pool_init(int stack_id, unsigned numa_id)
+     return 0;
+ }
+ 
++/*
++ * PQC-EXPERIMENT FIX: secondary-process mempool attach.
++ *
++ * In multi-process mode only the primary creates the per-queue mempools
++ * (stack_group_init_mempool, guarded by is_primary). A secondary therefore
++ * has a NULL g_mem_stack_group[].mbuf_pool and dies in mem_stack_mpcache_init
++ * ("mem_stack_get stack_id N failed"). Upstream gazelle never looks the pools
++ * up in the secondary -- add it here.
++ *
++ * The primary names pools by the GLOBAL queue_id ("mbuf_pool_<queue_id>"); the
++ * secondary's stack thread indexes mem ops by its LOCAL stack_idx. So look the
++ * pool up by queue_id, store it at stack_idx, and re-run the object init with
++ * stack_idx so that freed mbufs route back via mbuf_obj_get_pool() ->
++ * g_mem_stack_group[stack_idx]. Each per-queue pool is used by exactly one
++ * process, so re-initialising its objects here is safe.
++ */
++int mem_stack_pool_attach(int stack_id, int queue_id)
++{
++    struct mem_stack *ms = mem_stack_get(stack_id);
++    char name[RTE_MEMPOOL_NAMESIZE];
++
++    SYS_FORMAT_NAME(name, RTE_MEMPOOL_NAMESIZE, "%s_%hu", "mbuf_pool", (uint16_t)queue_id);
++    ms->mbuf_pool = rte_mempool_lookup(name);
++    if (ms->mbuf_pool == NULL) {
++        LSTACK_LOG(ERR, LSTACK, "secondary attach: rte_mempool_lookup(%s) failed\n", name);
++        return -1;
++    }
++
++    SYS_FORMAT_NAME(name, RTE_MEMPOOL_NAMESIZE, "%s_%hu", "rpc_pool", (uint16_t)queue_id);
++    ms->rpc_pool = rte_mempool_lookup(name);
++    if (ms->rpc_pool == NULL) {
++        LSTACK_LOG(ERR, LSTACK, "secondary attach: rte_mempool_lookup(%s) failed\n", name);
++        ms->mbuf_pool = NULL;
++        return -1;
++    }
++
++    rte_mempool_obj_iter(ms->mbuf_pool, mbuf_obj_ops.init, &stack_id);
++    rte_mempool_obj_iter(ms->rpc_pool, rpc_obj_ops.init, &stack_id);
++
++    LSTACK_LOG(INFO, LSTACK, "secondary attach: stack_id %d -> mbuf_pool_%d/rpc_pool_%d\n",
++        stack_id, queue_id, queue_id);
++    return 0;
++}
++
+ int mem_stack_mpcache_init(int stack_id, unsigned cpu_id)
+ {
+     struct mem_stack *ms = mem_stack_get(stack_id);
+diff --git a/src/lstack/core/lstack_protocol_stack.c b/src/lstack/core/lstack_protocol_stack.c
+index f741d3c..3499b55 100644
+--- a/src/lstack/core/lstack_protocol_stack.c
++++ b/src/lstack/core/lstack_protocol_stack.c
+@@ -426,6 +426,17 @@ static struct protocol_stack *stack_thread_init(void *arg)
+     }
+ 
+     lwip_wait_init(stack->stack_idx);
++    /*
++     * PQC-EXPERIMENT FIX: in multi-process mode only the primary CREATES the
++     * per-queue mempools; a secondary must look them up out of shared memory
++     * (the primary names them by global queue_id). Without this the secondary
++     * has a NULL mbuf_pool and fails the mem_stack_mpcache_init below.
++     */
++    if (!get_global_cfg_params()->is_primary) {
++        if (mem_stack_pool_attach(stack->stack_idx, stack->queue_id) < 0) {
++            goto END;
++        }
++    }
+     if (mem_stack_mpcache_init(stack->stack_idx, stack->cpu_id) < 0) {
+         goto END;
+     }
+diff --git a/src/lstack/include/lstack_mempool.h b/src/lstack/include/lstack_mempool.h
+index 844f51d..354f2b8 100644
+--- a/src/lstack/include/lstack_mempool.h
++++ b/src/lstack/include/lstack_mempool.h
+@@ -303,6 +303,7 @@ struct mem_thread {
+ 
+ void mem_stack_pool_free(int stack_id);
+ int mem_stack_pool_init(int stack_id, unsigned numa_id);
++int mem_stack_pool_attach(int stack_id, int queue_id);
+ int mem_stack_mpcache_init(int stack_id, unsigned cpu_id);
+ 
+ int mem_thread_manager_init(void);
+diff --git a/src/lstack/netif/lstack_ethdev.c b/src/lstack/netif/lstack_ethdev.c
+index f2ec977..802c329 100644
+--- a/src/lstack/netif/lstack_ethdev.c
++++ b/src/lstack/netif/lstack_ethdev.c
+@@ -386,7 +386,17 @@ int32_t ethdev_init(struct protocol_stack *stack)
+             return ret;
+         }
+     } else {
+-        if (cfg->tuple_filter && stack->queue_id == 0) {
++        /*
++         * PQC-EXPERIMENT FIX: gate on the LOCAL stack index, not the global
++         * queue_id. flow_init() binds this process's inter-process control
++         * socket (/var/run/gazelle/server.socket<process_idx>) so the primary
++         * can forward ARP / new connections to it. Upstream gated on
++         * queue_id == 0, which is only true for the primary -- so secondaries
++         * never bound their socket and got no traffic ("transfer_arp_to_other
++         * _process: connect process N failed"). stack_idx == 0 is the first
++         * stack thread of EACH process.
++         */
++        if (cfg->tuple_filter && stack->stack_idx == 0) {
+             flow_init();
+         }
+     }
+diff --git a/src/lstack/netif/lstack_flow.c b/src/lstack/netif/lstack_flow.c
+index ca9a123..cbf965a 100644
+--- a/src/lstack/netif/lstack_flow.c
++++ b/src/lstack/netif/lstack_flow.c
+@@ -628,18 +628,26 @@ int distribute_pakages(struct rte_mbuf *mbuf)
+     uint16_t queue_id = 0;
+     uint32_t user_process_idx = 0;
+     int each_process_queue_num = get_global_cfg_params()->num_queue;
+-    index = index % each_process_queue_num;
++    /*
++     * PQC-EXPERIMENT FIX: SO_REUSEPORT load-balancing across processes.
++     * Upstream forwards EVERY new connection for a port to the single process
++     * recorded in g_listen_ports[port], so when all workers SO_REUSEPORT the
++     * same listen port they don't share load (one worker gets everything).
++     * For a listen port, spread new connections across ALL processes' queues
++     * by the 5-tuple hash instead (mbuf_to_idx already hashed src ip/port +
++     * dst port for the SYN). This assumes every worker listens on the port,
++     * which is exactly the SO_REUSEPORT case. The client-side g_user_ports
++     * path keeps the original single-process behaviour.
++     */
+     if (g_listen_ports[dst_port] != INVAILD_PROCESS_IDX) {
+-        user_process_idx = g_listen_ports[dst_port];
+-    } else {
++        queue_id = index % get_global_cfg_params()->tot_queue_num;
++        user_process_idx = queue_id / each_process_queue_num;
++    } else if (g_user_ports[dst_port] != INVAILD_PROCESS_IDX) {
+         user_process_idx = g_user_ports[dst_port];
+-    }
+-
+-    if (user_process_idx == INVAILD_PROCESS_IDX) {
++        queue_id = user_process_idx * each_process_queue_num + (index % each_process_queue_num);
++    } else {
+         return TRANSFER_KERNEL;
+     }
+-
+-    queue_id = user_process_idx * each_process_queue_num + index;
+     if (queue_id != 0) {
+         if (user_process_idx == 0) {
+             transfer_tcp_to_thread(mbuf, queue_id);

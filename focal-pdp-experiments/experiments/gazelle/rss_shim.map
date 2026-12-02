@@ -1,0 +1,6 @@
+DPDK_24 {
+    global:
+        rte_eth_dev_configure;
+    local:
+        *;
+};

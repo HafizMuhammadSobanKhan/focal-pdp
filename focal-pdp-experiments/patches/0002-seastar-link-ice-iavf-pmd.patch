@@ -1,0 +1,38 @@
+Seastar: link the Intel E810 (ice) and iavf PMDs
+
+Base commit: 4d268e0ef5f597ff791f7a34af1b3d2cbe33c134
+             (seastar-25.05.0-765-g4d268e0e, origin/master, 2026-03-08)
+Upstream:    https://github.com/scylladb/seastar.git
+
+Seastar statically links an explicit, hardcoded list of DPDK PMDs in
+cmake/Finddpdk.cmake. Upstream's list carries net_i40e, net_ixgbe, net_mlx5
+and friends, but no ice driver -- so on an Intel E810-XXV the DPDK EAL
+initialises with zero usable ports and Seastar cannot bind the NIC.
+
+  net_ice     - E810 PMD (the testbed data NIC)
+  net_iavf    - Intel adaptive VF driver
+  common_iavf - shared base library that net_ice/net_iavf depend on
+
+Purely additive: no existing PMD or code path changes behaviour.
+Seastar's bundled dpdk submodule is unmodified at origin/local-23.07.
+---
+diff --git a/cmake/Finddpdk.cmake b/cmake/Finddpdk.cmake
+index f9d0f506..324b009d 100644
+--- a/cmake/Finddpdk.cmake
++++ b/cmake/Finddpdk.cmake
+@@ -63,12 +63,15 @@ set(rte_libs
+   net_ena
+   net_enic
+   net_i40e
++  net_iavf
++  net_ice
+   net_ixgbe
+   net_nfp
+   net_qede
+   net_ring
+   net_sfc
+   net_vmxnet3
++  common_iavf
+   pci
+   rcu
+   ring

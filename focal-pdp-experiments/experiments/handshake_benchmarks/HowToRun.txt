@@ -1,0 +1,115 @@
+PQC handshake benchmark — server on one machine, client on the other.
+
+All addresses, ports and PCI values below are read from testbed.env at the
+repository root. Copy testbed.env.example to testbed.env and edit it once for
+your testbed, then load it in each shell:
+
+    cd <repo root>
+    cp testbed.env.example testbed.env      # first time only; edit for your NICs
+    set -a; . ./testbed.env; set +a
+
+The examples use $SERVER_IP / $CLIENT_IP / $HANDSHAKE_PORT / $DPDK_PORT from
+that file. Run all commands from experiments/handshake_benchmarks/.
+
+IMPORTANT — rebuild after editing testbed.env. SERVER_MAC and CLIENT_MAC are
+compiled into the F-Stack and TLDK binaries (F-Stack installs a static ARP
+entry, TLDK builds the Ethernet header itself), so editing testbed.env alone
+is not enough:
+
+    set -a; . ../../testbed.env; set +a
+    make all-modes
+    make testbed-info          # shows exactly what will be baked in
+
+A client built without testbed.env loaded keeps a placeholder MAC. It now says
+so and falls back to dynamic ARP instead of hanging, but the static-ARP path
+the paper measures is only active once the real MACs are compiled in.
+
+────────────────────────────────────────────────────────────────────────────
+Default (POSIX TCP)
+────────────────────────────────────────────────────────────────────────────
+server: ./bench_server
+client: ./handshake_bench --ip $SERVER_IP --port $HANDSHAKE_PORT \
+            --mode default -n 100 --warmup 5
+
+────────────────────────────────────────────────────────────────────────────
+F-Stack
+────────────────────────────────────────────────────────────────────────────
+server: sudo ./bench_server_fstack --conf ../fstack-dpdk/config.ini
+client: sudo ./handshake_bench_fstack --conf ../fstack-dpdk/config_client.ini \
+            --proc-type=primary --proc-id=0
+
+Edit the "allow" (PCI) and IP fields in ../fstack-dpdk/config.ini and
+config_client.ini to match your NICs before the first run.
+
+────────────────────────────────────────────────────────────────────────────
+Seastar
+────────────────────────────────────────────────────────────────────────────
+server: sudo ./bench_server_seastar --network-stack native --dpdk-pmd \
+            --host-ipv4-addr=$SERVER_IP --netmask-ipv4-addr=$NETMASK \
+            --gw-ipv4-addr=$CLIENT_IP --dhcp=0 -c 1
+client: sudo ./handshake_bench_seastar --network-stack native --dpdk-pmd \
+            --host-ipv4-addr=$CLIENT_IP --netmask-ipv4-addr=$NETMASK \
+            --gw-ipv4-addr=$SERVER_IP --dhcp=0 -c 1
+
+────────────────────────────────────────────────────────────────────────────
+Gazelle
+────────────────────────────────────────────────────────────────────────────
+Gazelle uses POSIX sockets intercepted by liblstack.so (LD_PRELOAD) but still
+drives the NIC through DPDK, so it needs the same bound-DPDK setup as the other
+stacks. gazelle_launch.sh binds the NIC (vfio-pci, unbinds the sibling port,
+allocates hugepages) and assembles the LD_PRELOAD chain. Single server, single
+client, no --workers.
+
+The "devices" MAC in ../gazelle/lstack.conf (server) and
+../gazelle/lstack_client.conf (client) ships as a placeholder; gazelle_launch.sh
+substitutes SERVER_MAC / CLIENT_MAC from testbed.env into a private copy of the
+conf at launch. If both are still placeholders the launcher stops and lists the
+MACs it can see, instead of letting lstack abort inside EAL with
+"nic mac:<MAC> not match / No NIC is matched". Override for one run with
+GAZELLE_MAC=<mac>.
+
+IMPORTANT for a machine without the Gazelle build tree: liblstack.so also needs
+libboundscheck.so and libconfig.so, which are not installed system-wide. On the
+machine where Gazelle was built, bundle them into experiments/gazelle/libs/:
+
+    ../gazelle/bundle_gazelle_runtime.sh
+
+then copy the gazelle directory to the other machine, keeping it beside this
+one, e.g.:
+
+    scp -rp ../gazelle ../handshake_benchmarks <host>:~/<repo>/experiments/
+
+(DPDK must already be installed there — it is if F-Stack/Seastar/TLDK run.)
+
+server: sudo ../gazelle/gazelle_launch.sh --conf ../gazelle/lstack.conf -- \
+            ./bench_server_gazelle
+client: sudo ../gazelle/gazelle_launch.sh --conf ../gazelle/lstack_client.conf -- \
+            ./handshake_bench_gazelle --ip $SERVER_IP --port $HANDSHAKE_PORT \
+            -n 100 --warmup 5
+
+Or drive the client through the orchestrator, which binds the NIC and launches
+Gazelle for you:
+
+    sudo ./run_handshake_bench.sh --mode gazelle -n 100 --warmup 5
+
+────────────────────────────────────────────────────────────────────────────
+TLDK
+────────────────────────────────────────────────────────────────────────────
+server: sudo ./bench_server_tldk -l 0-1 -n 4 --allow=$DPDK_PORT
+client: sudo ./handshake_bench_tldk -l 0-1 -n 4 --allow=$DPDK_PORT
+
+────────────────────────────────────────────────────────────────────────────
+Orchestrated runs (recommended)
+────────────────────────────────────────────────────────────────────────────
+run_handshake_bench.sh handles hugepages, NIC binding and restore for every
+kernel-bypass mode, then runs the client:
+
+    sudo ./run_handshake_bench.sh --mode default -n 100
+    sudo ./run_handshake_bench.sh --mode fstack  -n 100 -o fstack.csv
+    sudo ./run_handshake_bench.sh --mode seastar -n 100 -o seastar.csv
+    sudo ./run_handshake_bench.sh --mode gazelle -n 100 -o gazelle.csv
+    sudo ./run_handshake_bench.sh --mode tldk    -n 100 -o tldk.csv
+
+Override the KEM/signature security level with --kem / --sig, e.g.
+--kem Kyber512 --sig Dilithium2 (level 1) or --kem Kyber1024 --sig Dilithium5
+(level 5). See ./run_handshake_bench.sh --help for all flags.

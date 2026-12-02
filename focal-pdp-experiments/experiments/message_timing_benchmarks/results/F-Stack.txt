@@ -1,0 +1,11 @@
+======================================================================
+  Message Timing Benchmark - F-Stack
+======================================================================
+Measured iterations: 1000
+Failures:            0
+
+Encrypt  mean=    1374.4 ns  p50=    1363.0 ns  p95=    1485.0 ns
+Send     mean=     764.0 ns  p50=     744.0 ns  p95=     877.0 ns
+Receive  mean=      85.3 ns  p50=      84.0 ns  p95=     100.0 ns
+Decrypt  mean=    1296.0 ns  p50=    1285.0 ns  p95=    1371.0 ns
+RTT      mean=   50809.3 ns  p50=   40106.0 ns  p95=   65693.0 ns  p99=   66842.0 ns

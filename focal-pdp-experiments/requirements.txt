@@ -1,0 +1,11 @@
+# Python dependencies — analysis and plotting only.
+#
+# The benchmarks themselves are C/C++ and have no Python dependency.
+# These packages are needed only to regenerate figures and summary tables
+# from the CSVs in results/ using the scripts in scripts/.
+#
+#   pip install -r requirements.txt
+
+matplotlib>=3.7,<4
+numpy>=1.24,<3
+pandas>=2.0,<3

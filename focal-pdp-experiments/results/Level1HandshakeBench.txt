@@ -1,0 +1,448 @@
+======================================================================
+  RESULTS — Default TCP Sockets
+======================================================================
+  Successful: 100/100   Failures: 0
+
+TIMING BREAKDOWN (milliseconds)
+-------------------------------------------------------------------------
+Phase                             Mean          Std          Min          Max
+-------------------------------------------------------------------------
+crypto_init                      0.086        0.006        0.072        0.110
+tcp_connect                      0.000        0.000        0.000        0.000
+kem_keygen                       0.027        0.005        0.023        0.054
+client_hello_sign                0.266        0.072        0.198        0.504
+client_hello_send                0.027        0.004        0.019        0.046
+server_hello_recv                1.253        1.315        0.414        6.769
+server_hello_verify              0.359        0.016        0.326        0.388
+client_kem_encap                 0.040        0.005        0.031        0.060
+client_kem_sign                  0.334        0.088        0.253        0.779
+client_kem_send                  0.024        0.003        0.018        0.042
+server_kem_recv                  1.613        1.544        0.511        6.298
+server_kem_verify                0.381        0.019        0.343        0.509
+client_kem_decap                 0.024        0.004        0.020        0.054
+key_derivation                   0.207        0.022        0.183        0.255
+total_crypto                     1.638        0.128        1.446        2.013
+total_network                    2.918        1.890        1.057        7.723
+total                            4.641        1.917        2.682        9.533
+
+CPU CYCLES BREAKDOWN (per handshake)
+-------------------------------------------------------------------------
+Phase                               Mean            Std            Min            Max
+-------------------------------------------------------------------------
+crypto_init                       151679           6852         129360         176827
+tcp_connect                            0              0              0              0
+kem_keygen                         44804           2433          41022          63727
+client_hello_sign                 467249         127571         355575         884259
+client_hello_send                   1701            179           1332           2448
+server_hello_recv                  13551           4336           5021          19616
+server_hello_verify               636012          26807         585479         679215
+client_kem_encap                   68582           6135          55911          77014
+client_kem_sign                   594058         153396         453956        1370610
+client_kem_send                     1532            164           1267           2157
+server_kem_recv                    12514           3193           3542          18196
+server_kem_verify                 675593          22116         612799         739243
+client_kem_decap                   42785           2568          37042          57474
+key_derivation                    337744           4203         329371         345637
+total_crypto                     2866826         216871        2566647        3551841
+total_network                      29299           6555          13922          39200
+total_handshake                  3084296         219892        2764222        3780257
+
+======================================================================
+  SUMMARY
+======================================================================
+  Total handshake time:    4.64 +/- 1.92 ms
+  Crypto operations:       1.64 +/- 0.13 ms
+  Network/IO time:         2.92 +/- 1.89 ms
+  Receive time only:       2.87 +/- 1.89 ms
+
+  Crypto % of total:       35.3%
+  Network % of total:      62.9%
+
+  Percentiles:
+    P50 (median):          3.85 ms
+    P95:                   8.90 ms
+    P99:                   9.53 ms
+
+  CPU Cycles:
+    Total (hw counter):    3084296 +/- 219892
+    Crypto phases:         2866826 +/- 216871
+    Network/IO phases:     29299 +/- 6555
+    Crypto % of total:     92.9%
+    Network % of total:    0.9%
+
+======================================================================
+  PERFORMANCE METRICS (per handshake)
+======================================================================
+  Context Switches:
+    Total:                 2.4 +/- 0.6
+    Voluntary:             2.3 +/- 0.5
+    Involuntary:           0.0 +/- 0.2
+  Page Faults:
+    Minor (soft):          1.5 +/- 1.7
+    Major (hard):          0.0 +/- 0.0
+  CPU Time (per handshake):
+    User time:             1.780 +/- 0.422 ms
+    System time:           0.183 +/- 0.403 ms
+    User % of wall time:   38.3%
+    System % of wall time: 3.9%
+
+
+
+
+======================================================================
+  RESULTS — F-Stack + DPDK (kernel bypass client)
+======================================================================
+  Successful: 100/100   Failures: 0
+
+TIMING BREAKDOWN (milliseconds)
+-------------------------------------------------------------------------
+Phase                             Mean          Std          Min          Max
+-------------------------------------------------------------------------
+crypto_init                      0.000        0.000        0.000        0.000
+tcp_connect                      0.000        0.000        0.000        0.000
+kem_keygen                       0.012        0.003        0.011        0.030
+client_hello_sign                0.118        0.042        0.079        0.377
+client_hello_send                0.005        0.000        0.004        0.008
+server_hello_recv                0.415        0.060        0.352        0.622
+server_hello_verify              0.136        0.006        0.130        0.173
+client_kem_encap                 0.014        0.005        0.012        0.048
+client_kem_sign                  0.146        0.049        0.102        0.362
+client_kem_send                  0.004        0.000        0.003        0.005
+server_kem_recv                  0.446        0.049        0.389        0.658
+server_kem_verify                0.151        0.025        0.138        0.321
+client_kem_decap                 0.009        0.001        0.008        0.021
+key_derivation                   0.078        0.003        0.075        0.100
+total_crypto                     0.663        0.064        0.564        0.953
+total_network                    0.869        0.081        0.757        1.161
+total                            1.533        0.102        1.362        1.965
+
+CPU CYCLES BREAKDOWN (per handshake)
+-------------------------------------------------------------------------
+Phase                               Mean            Std            Min            Max
+-------------------------------------------------------------------------
+crypto_init                          386             51            345            658
+tcp_connect                            0              0              0              0
+kem_keygen                         51233           2368          49075          69895
+client_hello_sign                 510412         172772         353287        1655553
+client_hello_send                  21884           1222          19579          26411
+server_hello_recv                1798096         264580        1287919        2728615
+server_hello_verify               595424          17986         582272         668669
+client_kem_encap                   59150          14608          53219         140476
+client_kem_sign                   624679         173908         453136        1449336
+client_kem_send                    16137            865          14818          20655
+server_kem_recv                  1903395         284772         979891        2874273
+server_kem_verify                 646804          24530         620956         698523
+client_kem_decap                   38062           6661          36125          96362
+key_derivation                    339095           1668         336786         348972
+total_crypto                     2864857         238108        2512589        4183911
+total_network                    3739512         430178        2596826        5184864
+total_handshake                  6631779         473962        5592124        8620458
+
+======================================================================
+  SUMMARY
+======================================================================
+  Total handshake time:    1.53 +/- 0.10 ms
+  Crypto operations:       0.66 +/- 0.06 ms
+  Network/IO time:         0.87 +/- 0.08 ms
+  Receive time only:       0.86 +/- 0.08 ms
+
+  Crypto % of total:       43.3%
+  Network % of total:      56.7%
+
+  Percentiles:
+    P50 (median):          1.52 ms
+    P95:                   1.72 ms
+    P99:                   1.96 ms
+
+  CPU Cycles:
+    Total (hw counter):    6631779 +/- 473962
+    Crypto phases:         2864857 +/- 238108
+    Network/IO phases:     3739512 +/- 430178
+    Crypto % of total:     43.2%
+    Network % of total:    56.4%
+
+======================================================================
+  PERFORMANCE METRICS (per handshake)
+======================================================================
+  Context Switches:
+    Total:                 0.4 +/- 0.9
+    Voluntary:             0.0 +/- 0.0
+    Involuntary:           0.4 +/- 0.9
+  Page Faults:
+    Minor (soft):          0.1 +/- 0.7
+    Major (hard):          0.0 +/- 0.0
+  CPU Time (per handshake):
+    User time:             1.454 +/- 0.246 ms
+    System time:           0.087 +/- 0.212 ms
+    User % of wall time:   94.8%
+    System % of wall time: 5.7%
+
+[CLEANUP] Restoring system state...
+[CLEANUP] Done (exit code: 0)
+
+
+======================================================================
+  RESULTS — Seastar + DPDK (kernel bypass client)
+======================================================================
+  Successful: 100/100   Failures: 0
+
+TIMING BREAKDOWN (milliseconds)
+-------------------------------------------------------------------------
+Phase                             Mean          Std          Min          Max
+-------------------------------------------------------------------------
+crypto_init                      0.027        0.003        0.025        0.054
+tcp_connect                      0.000        0.000        0.000        0.000
+kem_keygen                       0.009        0.001        0.009        0.013
+client_hello_sign                0.108        0.047        0.073        0.443
+client_hello_send                0.002        0.002        0.001        0.007
+server_hello_recv                0.355        0.048        0.284        0.534
+server_hello_verify              0.135        0.021        0.129        0.332
+client_kem_encap                 0.013        0.002        0.012        0.029
+client_kem_sign                  0.133        0.045        0.099        0.388
+client_kem_send                  0.003        0.002        0.001        0.007
+server_kem_recv                  0.391        0.046        0.325        0.524
+server_kem_verify                0.147        0.023        0.137        0.339
+client_kem_decap                 0.009        0.001        0.008        0.015
+key_derivation                   0.074        0.003        0.073        0.091
+total_crypto                     0.628        0.074        0.544        0.929
+total_network                    0.752        0.063        0.639        0.977
+total                            1.407        0.094        1.210        1.706
+
+CPU CYCLES BREAKDOWN (per handshake)
+-------------------------------------------------------------------------
+Phase                               Mean            Std            Min            Max
+-------------------------------------------------------------------------
+crypto_init                       118515           3466         113721         144860
+tcp_connect                            0              0              0              0
+kem_keygen                         41296           3849          38613          57876
+client_hello_sign                 459426         151539         326766        1168059
+client_hello_send                   9065           6514           4013          24205
+server_hello_recv                1553088         215343        1070502        2352170
+server_hello_verify               586444          13953         577629         662616
+client_kem_encap                   55840           7051          52656         110256
+client_kem_sign                   561603         128882         442501        1020825
+client_kem_send                     9334           5780           2567          18248
+server_kem_recv                  1704086         191168        1338423        2273793
+server_kem_verify                 631134          21993         615648         736575
+client_kem_decap                   37944           2857          36299          64894
+key_derivation                    328608           4839         326371         375375
+total_crypto                     2702296         196944        2432551        3319430
+total_network                    3275572         286499        2653879        4246467
+total_handshake                  6115723         346345        5337659        7463149
+
+======================================================================
+  SUMMARY
+======================================================================
+  Total handshake time:    1.41 +/- 0.09 ms
+  Crypto operations:       0.63 +/- 0.07 ms
+  Network/IO time:         0.75 +/- 0.06 ms
+  Receive time only:       0.75 +/- 0.06 ms
+
+  Crypto % of total:       44.6%
+  Network % of total:      53.4%
+
+  Percentiles:
+    P50 (median):          1.40 ms
+    P95:                   1.59 ms
+    P99:                   1.71 ms
+
+  CPU Cycles:
+    Total (hw counter):    6115723 +/- 346345
+    Crypto phases:         2702296 +/- 196944
+    Network/IO phases:     3275572 +/- 286499
+    Crypto % of total:     44.2%
+    Network % of total:    53.6%
+
+======================================================================
+  PERFORMANCE METRICS (per handshake)
+======================================================================
+  Context Switches:
+    Total:                 0.0 +/- 0.0
+    Voluntary:             0.0 +/- 0.0
+    Involuntary:           0.0 +/- 0.0
+  Page Faults:
+    Minor (soft):          0.0 +/- 0.0
+    Major (hard):          0.0 +/- 0.0
+  CPU Time (per handshake):
+    User time:             0.000 +/- 0.000 ms
+    System time:           0.000 +/- 0.000 ms
+    User % of wall time:   0.0%
+    System % of wall time: 0.0%
+
+======================================================================
+  RESULTS — Gazelle (lwIP + DPDK, LD_PRELOAD)
+======================================================================
+  Successful: 1000/1000   Failures: 0
+
+TIMING BREAKDOWN (milliseconds)
+-------------------------------------------------------------------------
+Phase                             Mean          Std          Min          Max
+-------------------------------------------------------------------------
+crypto_init                      0.032        0.004        0.028        0.069
+tcp_connect                      0.000        0.000        0.000        0.000
+kem_keygen                       0.010        0.002        0.009        0.032
+client_hello_sign                0.108        0.033        0.076        0.352
+client_hello_send                0.009        0.002        0.008        0.024
+server_hello_recv                0.499        0.118        0.293        1.140
+server_hello_verify              0.144        0.016        0.132        0.359
+client_kem_encap                 0.014        0.002        0.012        0.035
+client_kem_sign                  0.134        0.033        0.100        0.342
+client_kem_send                  0.009        0.002        0.007        0.025
+server_kem_recv                  0.537        0.122        0.331        1.051
+server_kem_verify                0.154        0.018        0.138        0.250
+client_kem_decap                 0.009        0.002        0.008        0.024
+key_derivation                   0.081        0.009        0.075        0.128
+total_crypto                     0.654        0.057        0.555        1.022
+total_network                    1.053        0.198        0.695        1.948
+total                            1.740        0.212        1.305        2.685
+
+CPU CYCLES BREAKDOWN (per handshake)
+-------------------------------------------------------------------------
+Phase                               Mean            Std            Min            Max
+-------------------------------------------------------------------------
+crypto_init                       139043          12143         124411         206260
+tcp_connect                            0              0              0              0
+kem_keygen                         43531           1937          40274          56009
+client_hello_sign                 468831         140448         334464        1525146
+client_hello_send                   1246            160           1001           3713
+server_hello_recv                   7097           2058           4311          22280
+server_hello_verify               603836          25558         578240         775439
+client_kem_encap                   60303           9010          52257         139584
+client_kem_sign                   580122         142112         440692        1438011
+client_kem_send                     1214            141            904           2896
+server_kem_recv                     5762           2500           2735          23761
+server_kem_verify                 634327          23921         606935         809307
+client_kem_decap                   39152           5617          34958         102432
+key_derivation                    336940           6116         328156         370472
+total_crypto                     2767042         206047        2433939        3743753
+total_network                      15319           3709           9874          36784
+total_handshake                  2953800         211494        2604635        3919438
+
+======================================================================
+  SUMMARY
+======================================================================
+  Total handshake time:    1.74 +/- 0.21 ms
+  Crypto operations:       0.65 +/- 0.06 ms
+  Network/IO time:         1.05 +/- 0.20 ms
+  Receive time only:       1.04 +/- 0.20 ms
+
+  Crypto % of total:       37.6%
+  Network % of total:      60.5%
+
+  Percentiles:
+    P50 (median):          1.70 ms
+    P95:                   2.16 ms
+    P99:                   2.43 ms
+
+  CPU Cycles:
+    Total (hw counter):    2953800 +/- 211494
+    Crypto phases:         2767042 +/- 206047
+    Network/IO phases:     15319 +/- 3709
+    Crypto % of total:     93.7%
+    Network % of total:    0.5%
+
+======================================================================
+  PERFORMANCE METRICS (per handshake)
+======================================================================
+  Context Switches:
+    Total:                 2.3 +/- 0.6
+    Voluntary:             2.3 +/- 0.6
+    Involuntary:           0.0 +/- 0.1
+  Page Faults:
+    Minor (soft):          0.6 +/- 1.3
+    Major (hard):          0.0 +/- 0.0
+  CPU Time (per handshake):
+    User time:             0.686 +/- 0.221 ms
+    System time:           0.099 +/- 0.215 ms
+    User % of wall time:   39.4%
+    System % of wall time: 5.7%
+
+
+======================================================================
+  RESULTS — TLDK + DPDK (kernel bypass client)
+======================================================================
+  Successful: 1000/1000   Failures: 0
+
+TIMING BREAKDOWN (milliseconds)
+-------------------------------------------------------------------------
+Phase                             Mean          Std          Min          Max
+-------------------------------------------------------------------------
+crypto_init                      0.000        0.000        0.000        0.001
+tcp_connect                      0.000        0.000        0.000        0.000
+kem_keygen                       0.013        0.004        0.011        0.066
+client_hello_sign                0.116        0.048        0.078        0.735
+client_hello_send                0.005        0.002        0.004        0.042
+server_hello_recv                0.388        0.042        0.323        0.645
+server_hello_verify              0.141        0.038        0.127        0.729
+client_kem_encap                 0.013        0.004        0.012        0.071
+client_kem_sign                  0.139        0.052        0.100        0.920
+client_kem_send                  0.004        0.001        0.003        0.019
+server_kem_recv                  0.416        0.049        0.240        0.711
+server_kem_verify                0.149        0.036        0.133        0.765
+client_kem_decap                 0.009        0.004        0.008        0.079
+key_derivation                   0.081        0.021        0.075        0.425
+total_crypto                     0.661        0.165        0.551        3.461
+total_network                    0.813        0.066        0.669        1.129
+total                            1.474        0.177        1.241        4.238
+
+CPU CYCLES BREAKDOWN (per handshake)
+-------------------------------------------------------------------------
+Phase                               Mean            Std            Min            Max
+-------------------------------------------------------------------------
+crypto_init                          562            208            376           3288
+tcp_connect                            0              0              0              0
+kem_keygen                         52278           3331          48388          72836
+client_hello_sign                 480650         144458         347595        1469235
+client_hello_send                  22666           5369          17183          56179
+server_hello_recv                1662773         229865         274270        2601059
+server_hello_verify               590946          28137         569293         759518
+client_kem_encap                   56509           9247          51763         138848
+client_kem_sign                   583398         139895         449239        1210810
+client_kem_send                    17552           4028          13509          42803
+server_kem_recv                  1782297         268891         289602        3100598
+server_kem_verify                 628635          28916         598998         741625
+client_kem_decap                   38452           8548          34535         106581
+key_derivation                    341881           6635         336160         375688
+total_crypto                     2772749         215291        2452568        3769313
+total_network                    3485287         398612         598667        4958453
+total_handshake                  6294170         462975        3328760        7971667
+
+======================================================================
+  SUMMARY
+======================================================================
+  Total handshake time:    1.47 +/- 0.18 ms
+  Crypto operations:       0.66 +/- 0.17 ms
+  Network/IO time:         0.81 +/- 0.07 ms
+  Receive time only:       0.80 +/- 0.07 ms
+
+  Crypto % of total:       44.8%
+  Network % of total:      55.2%
+
+  Percentiles:
+    P50 (median):          1.45 ms
+    P95:                   1.65 ms
+    P99:                   1.91 ms
+
+  CPU Cycles:
+    Total (hw counter):    6294170 +/- 462975
+    Crypto phases:         2772749 +/- 215291
+    Network/IO phases:     3485287 +/- 398612
+    Crypto % of total:     44.1%
+    Network % of total:    55.4%
+
+======================================================================
+  PERFORMANCE METRICS (per handshake)
+======================================================================
+  Context Switches:
+    Total:                 0.4 +/- 0.9
+    Voluntary:             0.0 +/- 0.0
+    Involuntary:           0.4 +/- 0.9
+  Page Faults:
+    Minor (soft):          0.0 +/- 0.1
+    Major (hard):          0.0 +/- 0.0
+  CPU Time (per handshake):
+    User time:             1.453 +/- 0.241 ms
+    System time:           0.035 +/- 0.164 ms
+    User % of wall time:   98.6%
+    System % of wall time: 2.4%
+

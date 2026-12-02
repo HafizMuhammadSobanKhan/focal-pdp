@@ -1,0 +1,11 @@
+======================================================================
+  Message Timing Benchmark - Default TCP
+======================================================================
+Measured iterations: 1000
+Failures:            0
+
+Encrypt  mean=    1866.9 ns  p50=    1795.0 ns  p95=    2080.0 ns
+Send     mean=    4313.5 ns  p50=    4176.0 ns  p95=    4692.0 ns
+Receive  mean=    3528.4 ns  p50=     952.0 ns  p95=    9078.0 ns
+Decrypt  mean=    2389.0 ns  p50=    2511.0 ns  p95=    2677.0 ns
+RTT      mean=   78017.3 ns  p50=   61770.0 ns  p95=  130307.0 ns  p99=  149574.0 ns

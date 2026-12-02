@@ -1,0 +1,97 @@
+Gazelle: build lstack on Ubuntu 24.04 instead of openEuler
+
+Base commit: 1a2a25593a6fc131bf100dbd5abd2e7db9e2a0a2 (origin/master, 2025-12-25)
+Upstream:    https://gitee.com/openeuler/gazelle.git
+
+Upstream's lstack Makefile hardcodes openEuler/rpm layout. On Ubuntu 24.04:
+
+  * LIB_PATH        /usr/lib64 -> /usr/lib/x86_64-linux-gnu
+  * DPDK version    detect with dpkg-query first, fall back to rpm
+  * DPDK headers    add /usr/include/x86_64-linux-gnu/dpdk (Debian split layout)
+  * lwIP            /usr/lib64/liblwip.a -> $HOME/gazelle_deps/libmix/liblwip.a
+                    (gazelle needs its patched lwIP fork, not stock liblwip)
+  * libboundscheck  built from source under $HOME/libboundscheck, with rpath
+  * -include rte_config.h            DPDK headers are not self-contained here
+  * -DLWIP_ERRNO_STDINCLUDE
+    -include errno.h                 use system errno, not lwIP's private one
+  * -Wno-error                       benign forward-decl warnings in this GCC
+  * --no-as-needed around the whole-archive block, so the PMD .so entries are
+    retained rather than dropped by Ubuntu's default --as-needed
+
+Also requires uthash.h (v2.3.0) in src/lstack/include/ -- upstream expects the
+uthash-devel rpm. See patches/README.md.
+
+No functional change to the stack; build configuration only.
+---
+diff --git a/src/lstack/Makefile b/src/lstack/Makefile
+index 8a659c2..b284ee5 100644
+--- a/src/lstack/Makefile
++++ b/src/lstack/Makefile
+@@ -11,15 +11,22 @@ ROOT_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
+ 
+ include $(ROOT_DIR)/Printlog.mk
+ 
+-LIB_PATH ?= /usr/lib64
+-LWIP_INCLUDE_DIR ?= /usr/include/lwip
+-
+-DPDK_VERSION := $(shell rpm -q --queryformat '%{VERSION}' dpdk)
++# ── Ubuntu 24.04 overrides ──────────────────────────────────────────
++LIB_PATH ?= /usr/lib/x86_64-linux-gnu
++LWIP_INCLUDE_DIR ?= $(HOME)/gazelle_deps/sysroot/usr/include/lwip
++BOUNDSCHECK_DIR ?= $(HOME)/libboundscheck
++
++# Detect DPDK version: try dpkg first (Ubuntu), then rpm (openEuler)
++DPDK_VERSION := $(shell dpkg-query -W -f='$${Version}' dpdk 2>/dev/null | cut -d. -f1-2)
++ifeq ($(DPDK_VERSION),)
++    DPDK_VERSION := $(shell rpm -q --queryformat '%{VERSION}' dpdk 2>/dev/null)
++endif
+ ifeq ($(DPDK_VERSION),21.11)
+     DPDK_INCLUDE_DIR := /usr/local/include
+ else
+     DPDK_INCLUDE_DIR := /usr/include/dpdk
+ endif
++DPDK_EXTRA_INCLUDE_DIR := /usr/include/x86_64-linux-gnu/dpdk
+ 
+ AR = ar
+ ARFLAGS = crDP
+@@ -28,7 +35,7 @@ RM = rm -f
+ ARCH := $(shell uname -m)
+ 
+ CFLAGS = -O2 -g
+-LDFLAGS = -shared -ldl -lm -lpthread -lrt -lnuma -lconfig -lboundscheck
++LDFLAGS = -shared -ldl -lm -lpthread -lrt -lnuma -lconfig -L$(BOUNDSCHECK_DIR)/lib -lboundscheck -Wl,-rpath,$(BOUNDSCHECK_DIR)/lib
+ 
+ ifeq ($(GAZELLE_COVERAGE_ENABLE), 1)
+ 	LDFLAGS += -fprofile-arcs -ftest-coverage
+@@ -51,15 +58,20 @@ endif
+ INC = -I$(ROOT_DIR)/include \
+       -I$(ROOT_DIR)/../     \
+       -I$(LWIP_INCLUDE_DIR) \
+-      -I$(DPDK_INCLUDE_DIR)
++      -I$(DPDK_INCLUDE_DIR) \
++    -I$(DPDK_EXTRA_INCLUDE_DIR) \
++      -I$(BOUNDSCHECK_DIR)/include
+ 
+ CFLAGS += -fno-strict-aliasing -Wno-error=unused-function
+ CFLAGS += -D__USE_GNU=1 -D_GNU_SOURCE=1
++CFLAGS += -include rte_config.h
++CFLAGS += -DLWIP_ERRNO_STDINCLUDE -include errno.h
+ CFLAGS += $(SEC_FLAGS)
+ CFLAGS += $(INC)
++CFLAGS += -Wno-error
+ 
+ 
+-LWIP_LIB = $(LIB_PATH)/liblwip.a
++LWIP_LIB = $(HOME)/gazelle_deps/libmix/liblwip.a
+ LIBRTE_LIB = $(LIB_PATH)/librte_pci.so \
+              $(LIB_PATH)/librte_bus_pci.so \
+              $(LIB_PATH)/librte_cmdline.so \
+@@ -109,7 +121,7 @@ SRCS = $(wildcard  ./api/*.c  ./core/*.c  ./netif/*.c  ../common/*.c)
+ # Linking object and library
+ OBJS = $(subst .c,.o,$(SRCS))
+ 
+-LDFLAGS += -Wl,--whole-archive $(DEP_LIBS) $(OBJS) -Wl,--no-whole-archive
++LDFLAGS += -Wl,--no-as-needed -Wl,--whole-archive $(DEP_LIBS) $(OBJS) -Wl,--no-whole-archive -Wl,--as-needed
+ 
+ $(info [CFLAGS] $(CFLAGS))
+ $(info [LDFLAGS] $(LDFLAGS))

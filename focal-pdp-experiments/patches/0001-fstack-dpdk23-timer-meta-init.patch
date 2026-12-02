@@ -1,0 +1,31 @@
+F-Stack: drop rte_timer_meta_init() call for system DPDK 23.11
+
+Base commit: e650f9edd961f3431211925d6824e10601874897 (origin/dev, 2026-02-13)
+Upstream:    https://github.com/F-Stack/f-stack.git
+
+rte_timer_meta_init() is not a DPDK API. It exists only in F-Stack's own
+patched DPDK fork (dpdk/lib/timer/rte_timer.c), where it zeroes the calling
+lcore's priv_timer slot and sets prev_lcore = lcore_id.
+
+experiments/fstack-dpdk/Makefile resolves DPDK through
+`pkg-config --libs libdpdk`, i.e. the *system* DPDK 23.11.4, not F-Stack's
+bundled tree. Against system DPDK the symbol is undefined and the link fails.
+
+Removing the call is safe here: rte_timer_subsystem_init(), called on the
+preceding line, already zeroes the priv_timer array for all lcores at startup.
+The fork's per-lcore re-init only matters on a timer-subsystem re-init path,
+which this benchmark never takes.
+---
+diff --git a/lib/ff_dpdk_if.c b/lib/ff_dpdk_if.c
+index 5b53c54a..3276103d 100644
+--- a/lib/ff_dpdk_if.c
++++ b/lib/ff_dpdk_if.c
+@@ -884,7 +884,7 @@ static int
+ init_clock(void)
+ {
+     rte_timer_subsystem_init();
+-    rte_timer_meta_init();
++    /* rte_timer_meta_init() not available in DPDK 23.11.x */
+     uint64_t hz = rte_get_timer_hz();
+     uint64_t intrs = US_PER_S / ff_global_cfg.freebsd.hz;
+     uint64_t tsc = (hz + US_PER_S - 1) / US_PER_S * intrs;

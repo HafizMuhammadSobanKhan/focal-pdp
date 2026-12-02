@@ -1,0 +1,11 @@
+======================================================================
+  Message Timing Benchmark - TLDK + DPDK
+======================================================================
+Measured iterations: 1000
+Failures:            0
+
+Encrypt  mean=    1245.4 ns  p50=    1223.0 ns  p95=    1364.0 ns
+Send     mean=     318.9 ns  p50=     305.0 ns  p95=     392.0 ns
+Receive  mean=      78.2 ns  p50=      74.0 ns  p95=      94.0 ns
+Decrypt  mean=    1205.6 ns  p50=    1166.0 ns  p95=    1398.0 ns
+RTT      mean=   54375.1 ns  p50=   63476.0 ns  p95=   69078.0 ns  p99=   81448.0 ns

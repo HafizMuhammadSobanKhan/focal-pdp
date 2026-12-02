@@ -1,0 +1,11 @@
+======================================================================
+  Message Timing Benchmark - Seastar
+======================================================================
+Measured iterations: 1000
+Failures:            0
+
+Encrypt  mean=    1338.5 ns  p50=    1298.0 ns  p95=    1505.0 ns
+Send     mean=     188.9 ns  p50=     177.0 ns  p95=     208.0 ns
+Receive  mean=     119.4 ns  p50=     115.0 ns  p95=     141.0 ns
+Decrypt  mean=    1288.8 ns  p50=    1259.0 ns  p95=    1484.0 ns
+RTT      mean=   46102.8 ns  p50=   40658.0 ns  p95=   43413.0 ns  p99=   48603.0 ns

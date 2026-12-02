@@ -1,0 +1,98 @@
+Message-timing benchmark — server on one machine, client on the other.
+
+All addresses, ports and PCI values below are read from testbed.env at the
+repository root. Copy testbed.env.example to testbed.env and edit it once for
+your testbed, then load it in each shell:
+
+    cd <repo root>
+    cp testbed.env.example testbed.env      # first time only; edit for your NICs
+    set -a; . ./testbed.env; set +a
+
+The examples use $SERVER_IP / $CLIENT_IP / $MSG_TIMING_PORT / $DPDK_PORT from
+that file. Run all commands from experiments/message_timing_benchmarks/.
+
+Before measuring, synchronise the two machines' clocks (one-way timings depend
+on it) and verify:
+
+    ./sync_clocks.sh
+    ./check_clock_sync.sh
+
+────────────────────────────────────────────────────────────────────────────
+Default (POSIX TCP)
+────────────────────────────────────────────────────────────────────────────
+server: ./message_timing_server
+client: ./message_timing_bench --ip $SERVER_IP --port $MSG_TIMING_PORT \
+            --iterations 100 --warmup 10 --payload-size 1024
+
+────────────────────────────────────────────────────────────────────────────
+F-Stack
+────────────────────────────────────────────────────────────────────────────
+server: sudo ./message_timing_server_fstack --conf ../fstack-dpdk/config.ini
+client: sudo ./message_timing_bench_fstack --conf ../fstack-dpdk/config_client.ini \
+            --proc-type=primary --proc-id=0
+
+Edit the "allow" (PCI) and IP fields in ../fstack-dpdk/config.ini and
+config_client.ini to match your NICs before the first run.
+
+────────────────────────────────────────────────────────────────────────────
+Seastar
+────────────────────────────────────────────────────────────────────────────
+server: sudo ./message_timing_server_seastar --network-stack native --dpdk-pmd \
+            --host-ipv4-addr=$SERVER_IP --netmask-ipv4-addr=$NETMASK \
+            --gw-ipv4-addr=$CLIENT_IP --dhcp=0 -c 1
+client: sudo ./message_timing_bench_seastar --network-stack native --dpdk-pmd \
+            --host-ipv4-addr=$CLIENT_IP --netmask-ipv4-addr=$NETMASK \
+            --gw-ipv4-addr=$SERVER_IP --dhcp=0 -c 1
+
+────────────────────────────────────────────────────────────────────────────
+Gazelle
+────────────────────────────────────────────────────────────────────────────
+Gazelle uses POSIX sockets intercepted by liblstack.so (LD_PRELOAD) but still
+drives the NIC through DPDK, so it needs the same bound-DPDK setup as the other
+stacks. gazelle_launch.sh binds the NIC (vfio-pci, unbinds the sibling port,
+allocates hugepages) and assembles the LD_PRELOAD chain. Single server, single
+client, no --workers.
+
+Set the "devices" MAC in ../gazelle/lstack.conf (server) and
+../gazelle/lstack_client.conf (client) to the MAC of each machine's data NIC
+before the first run.
+
+IMPORTANT for a machine without the Gazelle build tree: liblstack.so also needs
+libboundscheck.so and libconfig.so, which are not installed system-wide. On the
+machine where Gazelle was built, bundle them into experiments/gazelle/libs/:
+
+    ../gazelle/bundle_gazelle_runtime.sh
+
+then copy the gazelle directory to the other machine, keeping it beside this
+one, e.g.:
+
+    scp -rp ../gazelle ../message_timing_benchmarks <host>:~/<repo>/experiments/
+
+(DPDK must already be installed there — it is if F-Stack/Seastar/TLDK run.)
+
+server: sudo ../gazelle/gazelle_launch.sh --conf ../gazelle/lstack.conf -- \
+            ./message_timing_server_gazelle --bind-ip $SERVER_IP --port $MSG_TIMING_PORT
+client: sudo ../gazelle/gazelle_launch.sh --conf ../gazelle/lstack_client.conf -- \
+            ./message_timing_bench_gazelle --ip $SERVER_IP --port $MSG_TIMING_PORT \
+            --iterations 100 --warmup 10 --payload-size 1024
+
+Or drive the client through the orchestrator, which binds the NIC and launches
+Gazelle for you:
+
+    sudo ./run_message_timing_bench.sh --mode gazelle \
+        --iterations 100 --warmup 10 --payload-size 1024
+
+────────────────────────────────────────────────────────────────────────────
+TLDK
+────────────────────────────────────────────────────────────────────────────
+server: sudo ./message_timing_server_tldk
+client: sudo ./message_timing_bench_tldk -l 0-1 -n 4 --allow=$DPDK_PORT
+
+────────────────────────────────────────────────────────────────────────────
+Output
+────────────────────────────────────────────────────────────────────────────
+Each client run prints a summary (mean/p50/p95/p99 per stage plus RTT) to
+stdout. Reference summaries for all five stacks are in results/, one file per
+stack: Default.txt, F-Stack.txt, Gazelle.txt, Seastar.txt, TLDK.txt.
+
+Pass -o FILE to additionally write the per-iteration measurements as CSV.
